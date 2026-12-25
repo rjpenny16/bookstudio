@@ -1109,14 +1109,15 @@ function scramblePages(ctx: Ctx, cfg: Extract<GeneratorConfig, { kind: "word-scr
       els.push(text({ x: b.x, y: b.y + head.height + 6, width: b.width, height: hintH, text: hint, fontSize: hs, fontFamily: st.body, color: "#444444", align: "center", lineHeight: 1.2 }));
       const top = b.y + head.height + 6 + hintH + 18;
       const bottom = b.y + b.height - (clue ? clue.height + 14 : 0);
-      const rowH = Math.min(st.largePrint ? 44 : 34, (bottom - top) / items.length);
-      const size = Math.min(st.largePrint ? 20 : 15, rowH * 0.5);
-      // Answer squares when a secret is spelled: as wide as the longest answer allows, no taller than the row.
+      // Rows share out the page, and the letters are as big as the longest word allows.
+      const rowH = Math.min(st.largePrint ? 54 : 46, (bottom - top) / items.length);
       const longest = Math.max(...items.map((it) => it.word.length));
+      const size = Math.min(st.largePrint ? 22 : 18, rowH * 0.5, (b.width * 0.46) / ((2 * longest + 3) * 0.6));
+      // Answer squares when a secret is spelled: as wide as the longest answer allows, no taller than the row.
       const cs = Math.min(rowH * 0.78, (b.width * 0.5) / longest, st.largePrint ? 26 : 22);
       items.forEach((it, k) => {
         const y = top + k * rowH;
-        const wordEl = text({ x: b.x, y, width: b.width * 0.48, height: size * 1.13, text: `${k + 1}.  ${it.scrambled.split("").join(" ")}`, fontSize: size, bold: true, fontFamily: "Roboto Mono" });
+        const wordEl = text({ x: b.x, y, width: b.width * 0.48, height: size * 1.13, text: `${`${k + 1}.`.padEnd(4)}${it.scrambled.split("").join(" ")}`, fontSize: size, bold: true, fontFamily: "Roboto Mono" });
         els.push(prov ? tag(ctx, wordEl, prov) : wordEl);
         if (!secret) {
           els.push(line({ x: b.x + b.width * 0.5, y: y + size * 1.13, width: b.width * 0.5, height: 0, stroke: RULE, strokeWidth: 0.6 }));
