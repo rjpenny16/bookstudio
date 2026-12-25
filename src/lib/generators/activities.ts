@@ -175,7 +175,7 @@ const run = (cfg: { themes: string[]; seed: number; startNumber?: number; star?:
 /* ------------------------------- dot to dot ------------------------------- */
 
 /** Subjects whose outline doesn't make a picture on its own (thin frames, floating pieces). */
-const NO_DOTS = new Set(["bicycle", "scooter", "pterodactyl", "satellite", "spider", "cherries", "wand", "hearts", "moon", "yarn", "balloon", "sleigh", "books", "bat", "candy-cane", "jellyfish", "helicopter", "racecar", "love-letter", "tree", "snow-globe", "rainbow", "digger", "castle", "witch-cat", "witch-bear", "wizard-cat", "santa-bear", "santa-cat", "easter-bunny", "reindeer", "mug", "crab", "christmas-tree", "turkey"]);
+const NO_DOTS = new Set(["space-cat", "space-bear", "bicycle", "scooter", "pterodactyl", "satellite", "spider", "cherries", "wand", "hearts", "moon", "yarn", "balloon", "sleigh", "books", "bat", "candy-cane", "jellyfish", "helicopter", "racecar", "love-letter", "tree", "snow-globe", "rainbow", "digger", "castle", "witch-cat", "witch-bear", "wizard-cat", "santa-bear", "santa-cat", "easter-bunny", "reindeer", "mug", "crab", "christmas-tree", "turkey"]);
 const DOTS: Record<Level, { n: number; min: number; size: number }> = { easy: { n: 25, min: 24, size: 13 }, medium: { n: 45, min: 18, size: 10.5 }, hard: { n: 80, min: 13, size: 9 } };
 
 function dotToDotPages(ctx: Ctx, cfg: Cfg<"dot-to-dot">): { pages: Page[]; keys: Page[] } {

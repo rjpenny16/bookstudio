@@ -4,7 +4,7 @@ import { recipeBlueprint } from "@/lib/agent/recipes";
 import { inferSetup } from "@/lib/agent/setup";
 import { offlineTask } from "@/lib/ai/offline";
 import { topicWordLists, WORD_TOPICS } from "@/lib/ai/offlineWords";
-import { flatten } from "@/lib/art/path";
+import { boundsOf, flatten } from "@/lib/art/path";
 import { rasterize, regions, visible } from "@/lib/art/raster";
 import { area, box } from "@/lib/art/shapes";
 import { cast, castOnTheme, isSubject, planDrawings, subjectsOf, themesOf } from "@/lib/art/themes";
@@ -16,6 +16,7 @@ import { estimatePageCount, generatePages, type GeneratorConfig } from "@/lib/ge
 import { interiorStyle } from "@/lib/generators/style";
 import { DEFAULT_AUTOPLAN, planNewBook } from "@/lib/kdp/autoplan";
 import { interiorGeometry, safeArea } from "@/lib/kdp/geometry";
+import { validateListing } from "@/lib/metadata/validate";
 import { checkWordList, repeatedPuzzles } from "@/lib/quality/content";
 import { elementBounds } from "@/lib/schema/elements";
 import { createProject, type SectionInput } from "@/lib/schema/factory";
@@ -152,6 +153,66 @@ describe("staying on the subject", () => {
     expect(puzzles).toHaveLength(20);
     expect(own).toEqual(expect.arrayContaining(puzzles.slice(0, own.length).map((p) => p.title)));
     expect(repeatedPuzzles(puzzles)).toEqual([]);
+  });
+});
+
+describe("more pictures than a subject has poses", () => {
+  const skip = new Set<string>();
+  it.each(["dinosaurs", "birds", "space", "farm", "ocean"])("pairs up %s before borrowing from other themes", (id) => {
+    const themes = themesOf([id]);
+    const own = new Set([...(themes[0].critters ?? []), ...(themes[0].objects ?? [])]);
+    const count = castOnTheme(themes, skip);
+    expect(count).toBeGreaterThanOrEqual(30);
+    const all = cast(themes, count, 7, skip);
+    expect(new Set(all.map((s) => s.key)).size).toBe(count);
+    for (const s of all) for (const part of s.key.split("+")) expect(own.has(part.split(":")[0]), s.key).toBe(true);
+  });
+  it("keeps the two of a pair apart, on the same ground", () => {
+    const pair = cast(themesOf(["farm"]), castOnTheme(themesOf(["farm"]), skip), 3, skip).find((s) => s.key.includes("+"))!;
+    const [a, b] = pair.key.split("+").map((k) => k.split(":")[0]);
+    const shapes = pair.draw();
+    const bigCount = cast(themesOf(["farm"]), 200, 3, skip).find((s) => s.key === pair.key.split("+")[0])!.draw().length;
+    const big = boundsOf(shapes.slice(0, bigCount).flatMap((s) => s.g));
+    const small = boundsOf(shapes.slice(bigCount).flatMap((s) => s.g));
+    expect(a).not.toBe(b);
+    expect(small.x0).toBeGreaterThan(big.x1);
+    expect(small.y1).toBeCloseTo(big.y1, 3);
+    expect(small.y1 - small.y0).toBeLessThan((big.y1 - big.y0) * 0.6);
+  });
+  it("names a pair in plain words", () => {
+    const names = cast(themesOf(["dinosaurs"]), 35, 1, skip).filter((s) => s.key.includes("+")).map((s) => s.name);
+    expect(names.join()).not.toMatch(/t\. rex/);
+    expect(names.every((n) => / and /.test(n))).toBe(true);
+  });
+});
+
+describe("search phrases without an AI key", () => {
+  const phrases = (bookType: string, topic: string, audience: string) => {
+    const out = offlineTask("listing", { topic, audience, bookType, workingTitle: "", pageCount: 90, trim: "8.5x11", interiorSummary: "40 pages", keywordIdeas: [], angle: "", notes: "" } as never) as { title: string; keywords: string[] };
+    return out;
+  };
+  it.each([
+    ["coloring", "Ocean animals coloring book", "Kids ages 4 to 8"],
+    ["coloring", "Mandala coloring book", "Adults"],
+    ["activity", "Outer space activity book", "Kids ages 4 to 8"],
+    ["puzzle", "Large print sudoku puzzles for seniors", "Seniors"],
+    ["puzzle", "Word search puzzles about national parks", "Adult puzzle fans"],
+    ["journal", "Daily gratitude journal", "Women"],
+    ["planner", "Undated weekly planner", "Busy moms"],
+    ["log-book", "Bird watching log", "Birders"],
+    ["mystery", "Murder mystery puzzles", "Adults"],
+    ["notebook", "Notebook", "Students"],
+  ])("fills all seven boxes for a %s book about %s", (bookType, topic, audience) => {
+    const { title, keywords } = phrases(bookType, topic, audience);
+    expect(new Set(keywords).size).toBe(7);
+    const v = validateListing({ title, subtitle: "", author: "A", description: "x".repeat(400), keywords, categories: ["a"], isbn: { kind: "kdp-free", value: "" } } as never, bookType as never);
+    expect(v.errors.filter((e) => /keyword/i.test(e))).toEqual([]);
+    expect(v.warnings.filter((e) => /keyword/i.test(e))).toEqual([]);
+  });
+  it("only names the school years the book's ages reach", () => {
+    expect(phrases("activity", "Animal mazes", "Kids ages 8 to 12").keywords.join(" ")).not.toMatch(/preschool|kindergarten|first grade/);
+    expect(phrases("activity", "Letter tracing", "Preschoolers ages 3 to 5").keywords.join(" ")).toMatch(/preschool/);
+    expect(phrases("activity", "Letter tracing", "Preschoolers ages 3 to 5").keywords.join(" ")).not.toMatch(/grade/);
   });
 });
 

@@ -93,7 +93,7 @@ export function coverBadge(project: Project): string {
   if (made.length) {
     const n = body.reduce((k, s) => k + (NOT_CONTENT.has(s.config.kind) ? 0 : pieceCount(s.config)), 0);
     const drawings = made.length === body.length && made.every((s) => s.config.kind === "coloring-pages");
-    if (n >= 10) return `${n} ${drawings ? (made.some((s) => "style" in s.config && s.config.style === "detailed") ? "designs" : "drawings") : "activities"}`;
+    if (n >= 10) return `${n} ${drawings ? (made.some((s) => "style" in s.config && s.config.style === "detailed") ? "designs" : "drawings") : made.length === body.length && made.every((s) => s.config.kind === "color-by-number") ? "pictures" : "activities"}`;
   }
   const puzzles = project.interior.sections.reduce((n, s) => n + (s.role === "body" && !("part" in s.config && s.config.part === "solutions") ? puzzleCount(s.config) : 0), 0);
   if (puzzles >= 10) return `${puzzles} puzzles`;

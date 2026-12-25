@@ -51,8 +51,5 @@ export const EBOOK_JPEG_QUALITY = 0.85;
 /** Book types readers write or draw in: a Kindle reader can only view or print their pages. */
 export const FILL_IN_TYPES: BookType[] = ["notebook", "journal", "planner", "log-book", "puzzle", "activity", "coloring"];
 
-/** Book types with nothing to do on a Kindle: every page is there to be colored, traced or cut out. */
-export const HANDS_ON_TYPES: BookType[] = ["coloring", "activity"];
-
 /** Book types that are mostly blank pages, which KDP is likely to reject as an eBook. */
 export const MOSTLY_BLANK_TYPES: BookType[] = ["notebook"];

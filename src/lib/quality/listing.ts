@@ -1,6 +1,6 @@
 import { matchCategory, suggestCategories } from "@/lib/kdp/categories";
 import { LISTING } from "@/lib/kdp/rules";
-import { packKeywords } from "@/lib/market/keywords";
+import { FILLER, packKeywords } from "@/lib/market/keywords";
 import type { KeywordMetric } from "@/lib/market/types";
 import type { BookType, ListingMetadata } from "@/lib/schema/project";
 import type { Severity } from "./content";
@@ -67,7 +67,7 @@ export function critiqueListingRules(m: ListingMetadata, facts: ListingFacts): L
   const short = kws.filter((k) => k.split(/\s+/).length === 1);
   if (short.length >= 3) notes.push({ field: "keywords", severity: "low", issue: `${short.length} keywords are single words.`, suggestion: "Multi-word phrases that match how buyers search (\"large print sudoku for seniors\") work better than single words." });
   const head = new Map<string, number>();
-  for (const k of kws) for (const w of new Set(tokens(k))) head.set(w, (head.get(w) ?? 0) + 1);
+  for (const k of kws) for (const w of new Set(tokens(k))) if (!FILLER.has(w)) head.set(w, (head.get(w) ?? 0) + 1);
   const everywhere = [...head.entries()].filter(([, n]) => kws.length >= 5 && n >= kws.length - 1).map(([w]) => w);
   if (everywhere.length) notes.push({ field: "keywords", severity: "low", issue: `"${everywhere.join('", "')}" is in nearly every keyword.`, suggestion: "Amazon combines words across slots, so repeating one word wastes characters. Use the space for other angles: audience, occasion, use case." });
   if (kws.some((k) => /\b(book|paperback|notebook|journal)\b/i.test(k) && k.split(/\s+/).length <= 2)) notes.push({ field: "keywords", severity: "low", issue: "Some keywords are just the format (e.g. \"journal\").", suggestion: "Format words are already covered by the title and category; pair them with a topic or audience." });

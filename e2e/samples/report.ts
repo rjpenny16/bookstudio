@@ -108,7 +108,7 @@ export interface SampleReport {
   };
   score: number;
   scoreRows: { id: string; points: number; max: number; detail: string }[];
-  preflight: { passed: number; total: number; problems: { id: string; status: string; title: string; summary: string }[] };
+  preflight: { passed: number; total: number; problems: { id: string; status: string; title: string; summary: string; messages: string[] }[] };
   quality: {
     counts: Record<"high" | "medium" | "low", number>;
     design: { area: string; severity: string; issue: string }[];
@@ -192,7 +192,7 @@ export function sampleReport(id: string, project: Project): SampleReport {
     cover: coverFacts(project),
     score: Math.round(card.score),
     scoreRows: card.rows.map((r) => ({ id: r.id, points: Math.round(r.points * 10) / 10, max: r.max, detail: r.detail })),
-    preflight: { passed: preflight.passed, total: preflight.total, problems: preflight.checks.filter((c) => c.status === "fail" || c.status === "warn").map((c) => ({ id: c.id, status: c.status, title: c.title, summary: c.summary })) },
+    preflight: { passed: preflight.passed, total: preflight.total, problems: preflight.checks.filter((c) => c.status === "fail" || c.status === "warn").map((c) => ({ id: c.id, status: c.status, title: c.title, summary: c.summary, messages: c.issues.map((x) => x.message) })) },
     quality: {
       counts: quality.counts,
       design: quality.design.map((n) => ({ area: n.area, severity: n.severity, issue: n.issue })),

@@ -4,7 +4,7 @@ import type { ArtifactProvenance, Asset, Element, Page, PrintSpec } from "@/lib/
 import { measureLines, textWidth } from "@/lib/render/metrics";
 import { approxMeasure, lineAdvance, textBlockHeight, wrapText } from "@/lib/render/textLayout";
 import { inToPt, newId } from "@/lib/util/ids";
-import { subjectsOf, themesOf, type Subject, type Theme } from "@/lib/art/themes";
+import { inSentence, subjectsOf, themesOf, type Subject, type Theme } from "@/lib/art/themes";
 import { activityCount, activityPages, generateActivity, isActivity, isKeyed, pagePicture, type ActivityConfig } from "./activities";
 import { addDays, addMonths, monthGrid, monthLabel, parseStart, shortDate, startOfWeek, WEEKDAYS, WEEKDAYS_SHORT } from "./calendar";
 import { generateCrossword, normalizeAnswer, type Crossword, type CrosswordDifficulty } from "./crossword";
@@ -996,8 +996,6 @@ function mazeElements(m: Maze, x: number, y: number, cell: number, solution: boo
   els.push(path({ x, y, width: w, height: h, viewBoxW: w, viewBoxH: h, d: mazeWallsPath(m, cell), stroke: INK, strokeWidth: Math.max(0.8, cell * 0.08) }));
   return els;
 }
-
-const inSentence = (s: Subject) => (/^[A-Z][a-z]/.test(s.name) && !/^(Santa|Siamese)/.test(s.name) ? s.name.charAt(0).toLowerCase() + s.name.slice(1) : s.name);
 
 /** `count` different pairs of friends from the themes, going round them all before a pair could come back. */
 function pairs(themes: Theme[], count: number, seed: number): [Subject, Subject][] {

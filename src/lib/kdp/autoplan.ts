@@ -1,10 +1,10 @@
 import { editionDraft, editionOf, FORMAT_LABEL } from "@/lib/schema/formats";
 import { hardcoverSpec } from "@/lib/schema/hardcover";
-import type { FormatKind, Project } from "@/lib/schema/project";
+import { isLowContent, type FormatKind, type Project } from "@/lib/schema/project";
 import { hardcoverAvailability, printCostUsd, royaltyUsd } from "./geometry";
 import { charm } from "./pricing";
 import { nextOpenWeek, weekLabel, type EditionRef } from "./quota";
-import { HANDS_ON_TYPES, MOSTLY_BLANK_TYPES } from "./rules-ebook";
+import { FILL_IN_TYPES, MOSTLY_BLANK_TYPES } from "./rules-ebook";
 
 /** Which formats a newly finished book is published in, and whether to plan them at all. */
 export interface AutoPlanSettings {
@@ -42,7 +42,8 @@ export function hardcoverStartPrice(p: Project): number {
 /**
  * Turn on the chosen formats for a newly finished book and plan each into the earliest
  * week with a free KDP slot for that format. Formats the book can't be (a trim KDP doesn't
- * print in hardcover, a mostly blank or coloring book as an eBook) are skipped with the reason.
+ * print in hardcover, a book readers write or color in as an eBook) are skipped with the reason.
+ * A format the user turned on is planned all the same.
  * Prices are filled in only where none is set, and editions already planned or on KDP
  * are left alone. Doesn't change its input.
  */
@@ -65,12 +66,15 @@ export function planNewBook(project: Project, others: EditionRef[], settings: Au
       skipped.push({ kind, reason: "mostly blank books make poor eBooks" });
       continue;
     }
-    if (kind === "ebook" && HANDS_ON_TYPES.includes(p.bookType) && !editionOf(p, kind).enabled) {
-      skipped.push({ kind, reason: "readers can't color or write in a Kindle eBook" });
+    if (kind === "ebook" && FILL_IN_TYPES.includes(p.bookType) && !editionOf(p, kind).enabled) {
+      skipped.push({ kind, reason: p.bookType === "coloring" ? "readers can't color in a Kindle eBook" : "readers can't write in a Kindle eBook" });
       continue;
     }
     const e = editionDraft(p, kind);
+    const isNew = !e.enabled;
     e.enabled = true;
+    // Each format needs its own ISBN; low-content books go without.
+    if (kind === "hardcover" && isNew && (e.isbn?.kind ?? "none") === "none" && !isLowContent(p.bookType)) e.isbn = { kind: "kdp-free", value: "" };
     if (kind === "hardcover" && e.listPriceUsd == null) e.listPriceUsd = hardcoverStartPrice(p);
     if (kind === "ebook" && e.listPriceUsd == null) e.listPriceUsd = hasStory(p) ? EBOOK_START_PRICE.story : EBOOK_START_PRICE.pages;
     if (e.kdp.status === "not-started") {

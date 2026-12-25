@@ -6,7 +6,7 @@ import { interiorStyle, type InteriorStyleSpec } from "@/lib/generators/style";
 import { newId } from "@/lib/util/ids";
 import { defaultFormats } from "./formats";
 import { paperbackSpec } from "./spec";
-import { SCHEMA_VERSION, type BookType, type InteriorInk, type InteriorSection, type Paper, type Project } from "./project";
+import { isLowContent, SCHEMA_VERSION, type BookType, type InteriorInk, type InteriorSection, type Paper, type Project } from "./project";
 
 /** One interior section to generate: a bare config, or a config with a label and role. */
 export type SectionInput = GeneratorConfig | { label: string; role?: InteriorSection["role"]; config: GeneratorConfig };
@@ -59,7 +59,8 @@ export function createProject(input: NewProjectInput): Project {
       categories: [],
       language: "English",
       listPriceUsd: 7.99,
-      isbn: { kind: "none", value: "" },
+      // KDP needs an ISBN for everything but low-content books, and gives those none for free.
+      isbn: { kind: isLowContent(input.bookType) ? "none" : "kdp-free", value: "" },
       adultContent: false,
       aiDisclosure: { text: "none", images: "none", translation: "none", confirmed: false },
     },

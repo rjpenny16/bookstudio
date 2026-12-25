@@ -4,6 +4,7 @@ import { BIRDS, CRITTERS, drawCritter, HEAD_AT, wear, type Held, type Pose, type
 import { bouquetPage, framedPage, gardenPage, haloPage, mandalaPage, patternNo, PATTERN_COUNT, portrait, quiltPage, wreathPage } from "./ornate";
 import { babyPage, crowdPage, framePage, scenePage, skyPage, tilesPage, windowPage, type Setting } from "./scene";
 import { OBJECTS } from "./treats";
+import { boundsOf } from "./path";
 import { put, type Art, type Shape } from "./shapes";
 
 /**
@@ -157,10 +158,36 @@ export function looksOf(key: string): Subject[] {
 
 const themeKeys = (list: Theme[], skip: ReadonlySet<string>) => [...new Set(list.flatMap((t) => [...(t.critters ?? []), ...(t.objects ?? [])]))].filter((k) => !skip.has(k));
 
-/** How many different pictures the themes hold themselves, poses included. */
-export const castOnTheme = (themes: Theme[], skip: ReadonlySet<string> = new Set()): number => themeKeys(themes, skip).reduce((n, k) => n + Math.min(3, looksOf(k).length), 0);
+/** Friends each subject can be drawn with before other themes are asked for pictures. */
+const DUOS = 4;
 
-/** `count` different pictures for a run of activities, from the themes first and related ones after that. `skip`: subjects an activity can't use. `star` goes first. */
+/** How many different pictures the themes hold themselves: each subject in every pose, then beside its friends. */
+export function castOnTheme(themes: Theme[], skip: ReadonlySet<string> = new Set()): number {
+  const keys = themeKeys(themes, skip);
+  return keys.reduce((n, k) => n + Math.min(3, looksOf(k).length), 0) + Math.max(0, Math.min(DUOS, keys.length - 1)) * keys.length;
+}
+
+/** A subject's name in the middle of a sentence: "fox", but "T. rex" and "Santa". */
+export const inSentence = (s: Subject): string => (/^[A-Z][a-z]/.test(s.name) && !/^(Santa|Siamese)/.test(s.name) ? s.name.charAt(0).toLowerCase() + s.name.slice(1) : s.name);
+
+/** A subject with a small friend beside it, both from one theme: a new picture, still on the subject. */
+function duo(a: Subject, b: Subject): Subject {
+  return {
+    key: `${a.key}+${b.key}`,
+    name: `${a.name} and ${inSentence(b)}`,
+    draw: () => {
+      const big = a.draw();
+      const k = boundsOf(big.flatMap((s) => s.g));
+      const [w, h] = [k.x1 - k.x0, k.y1 - k.y0];
+      const small = b.draw();
+      const f = boundsOf(small.flatMap((s) => s.g));
+      // Half the size, feet on the same ground, standing clear so each keeps its own outline.
+      const size = Math.min((w * 0.52) / (f.x1 - f.x0), (h * 0.5) / (f.y1 - f.y0));
+      return [...big, ...put(small, k.x1 + w * 0.03 + 4 - f.x0 * size, k.y1 - f.y1 * size, size)];
+    },
+  };
+}
+/** `count` different pictures for a run of activities: the themes' own subjects, then pairs of them, then other themes. `skip`: subjects an activity can't use. `star` goes first. */
 export function cast(themes: Theme[], count: number, seed: number, skip: ReadonlySet<string> = new Set(), star?: string): Subject[] {
   const rng = createRng(seed);
   const out: Subject[] = [];
@@ -179,6 +206,8 @@ export function cast(themes: Theme[], count: number, seed: number, skip: Readonl
   };
   if (star && isSubject(star) && !skip.has(star)) add(looksOf(star).slice(0, 1));
   rounds(themes);
+  const own = shuffle(rng, themeKeys(themes, skip)).map((k) => looksOf(k)[0]);
+  for (let r = 1; r <= Math.min(DUOS, own.length - 1) && out.length < count; r++) add(own.map((a, i) => duo(a, own[(i + r) % own.length])));
   if (out.length < count) rounds([themeById("animals")!]);
   if (out.length < count) rounds(THEMES);
   return out;
@@ -194,7 +223,7 @@ export const themesOf = (ids: string[]): Theme[] => {
 
 /** Where a subject belongs, from its own habits or the first theme that has it. */
 export function settingOf(key: string, themes: Theme[]): Setting {
-  const k = key.split(":")[0];
+  const k = key.split(/[:+]/)[0];
   if (PLACE[k]) return PLACE[k][0];
   const t = [...themes, ...THEMES].find((x) => x.settings.length && (x.critters?.includes(k) || x.objects?.includes(k)));
   return t?.settings[0] ?? "meadow";
