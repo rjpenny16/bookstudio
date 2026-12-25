@@ -1,5 +1,6 @@
 import JSZip from "jszip";
 import { coverGeometry, interiorGeometry, royaltyUsd, spineWidthIn } from "@/lib/kdp/geometry";
+import { readingAgeOf } from "@/lib/kdp/readingAge";
 import { RULES_VERSION } from "@/lib/kdp/rules";
 import { aiUsage } from "@/lib/preflight/aiUsage";
 import { runPreflight, type PreflightReport } from "@/lib/preflight";
@@ -8,6 +9,7 @@ import { renderCoverPdf, renderInteriorPdf } from "@/lib/render/pdf";
 import { ebookRoyalty } from "@/lib/kdp/ebook";
 import { FILL_IN_TYPES, RULES_VERSION_EBOOK } from "@/lib/kdp/rules-ebook";
 import { measuredEbookMb } from "@/lib/preflight/ebook";
+import { sheetText } from "@/lib/publish/sheet";
 import { editionOf, formatAsin, formatIsbn, formatPrice } from "@/lib/schema/formats";
 import { hardcoverProject, hardcoverReady, hardcoverSpec } from "@/lib/schema/hardcover";
 import { isReadableSchema, migrateProject } from "@/lib/schema/migrate";
@@ -43,6 +45,7 @@ export function metadataJson(p: Project, format: "paperback" | "hardcover" = "pa
     marketplace: "amazon-kdp",
     format,
     ...metadata,
+    readingAge: readingAgeOf(p),
     ...(asin ? { asin } : {}),
     isbn: formatIsbn(p, format),
     listPriceUsd,
@@ -77,6 +80,7 @@ export function ebookMetadataJson(p: Project) {
     marketplace: "amazon-kdp",
     format: "ebook" as const,
     ...metadata,
+    readingAge: readingAgeOf(p),
     ...(asin ? { asin } : {}),
     isbn: { kind: "none" as const, value: "" },
     listPriceUsd,
@@ -118,6 +122,7 @@ function metadataCsvColumns(m: ReturnType<typeof metadataJson> | ReturnType<type
     ...Array.from({ length: 7 }, (_, i) => [`keyword_${i + 1}`, m.keywords[i] ?? ""] as [string, unknown]),
     ...Array.from({ length: 3 }, (_, i) => [`category_${i + 1}`, m.categories[i] ?? ""] as [string, unknown]),
     ["isbn", m.isbn.kind === "own" ? m.isbn.value : m.isbn.kind],
+    ["reading_age", m.readingAge ? `${m.readingAge.min}-${m.readingAge.max}` : ""],
     ["low_content", m.lowContent],
     ["adult_content", m.adultContent],
     ["trim", m.print?.trim ?? ""],
@@ -144,7 +149,7 @@ export function provenanceJson(p: Project) {
   return {
     project: p.id,
     generatedAt: new Date().toISOString(),
-    kdpDisclosure: { required: usage.text || usage.images, answers: p.metadata.aiDisclosure, aiTextSources: usage.textSources, aiImageSources: usage.imageSources },
+    kdpDisclosure: { required: usage.text || usage.images || usage.drawings, builtInDrawings: usage.drawings, answers: p.metadata.aiDisclosure, aiTextSources: usage.textSources, aiImageSources: usage.imageSources },
     modelRuns: p.modelRuns,
     assets: p.assets.map((a) => ({ id: a.id, name: a.name, origin: a.origin, contentHash: a.contentHash, license: a.license })),
     aiGeneratedArtifacts: artifacts.filter((a) => a.origin === "ai-generated"),
@@ -191,8 +196,9 @@ PRINT FILES
   cover.pdf     ${round(ptToIn(cg.width), 3)}" x ${round(ptToIn(cg.height), 3)}" full wrap, spine ${round(ptToIn(cg.spine), 4)}"
 
 UPLOAD ON KDP (Bookshelf > Create > Paperback)
-  1. Paperback Details: copy title, subtitle, author, description, keywords and
-     categories from metadata.json / metadata.csv.${isLowContent(p.bookType) ? "\n     Tick \"Low-content book\" (no free KDP ISBN for low-content titles)." : ""}
+  kdp-fields.txt lists every field in the order KDP asks for it, with the answer
+  for this book. The Upload to KDP tab in BookStudio has the same with copy buttons.
+  1. Paperback Details: copy each field from kdp-fields.txt.${isLowContent(p.bookType) ? "\n     Tick \"Low-content book\" (no free KDP ISBN for low-content titles)." : ""}
   2. Content: choose ${p.spec.paper} paper, ${p.spec.ink} ink, trim ${p.spec.widthIn}" x ${p.spec.heightIn}",
      bleed: ${p.spec.bleed ? "Bleed (PDF only)" : "No Bleed"}, cover finish: ${p.spec.coverFinish}.
      Upload interior.pdf and cover.pdf ("Upload a cover you already have").
@@ -286,6 +292,7 @@ export async function buildKdpPackage(project: Project, opts: PackageOptions): P
   }
   zip.file("metadata.json", JSON.stringify(metadataJson(project), null, 2));
   zip.file("metadata.csv", metadataCsv(project));
+  zip.file("kdp-fields.txt", sheetText(project, packageFormats(project)));
   zip.file("keywords.csv", `slot,keyword,characters\n${project.metadata.keywords.map((k, i) => `${i + 1},${csvCell(k)},${k.length}`).join("\n")}\n`);
   zip.file("preflight.json", JSON.stringify(report, null, 2));
   zip.file("preflight.html", preflightHtml(project, report));

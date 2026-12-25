@@ -311,6 +311,12 @@ export interface AiDisclosure {
   confirmed: boolean;
 }
 
+/** Youngest and oldest reader, in years. */
+export interface ReadingAge {
+  min: number;
+  max: number;
+}
+
 export interface ListingMetadata {
   title: string;
   subtitle: string;
@@ -325,6 +331,8 @@ export interface ListingMetadata {
   isbn: { kind: "none" | "kdp-free" | "own"; value: string };
   adultContent: boolean;
   aiDisclosure: AiDisclosure;
+  /** Reading age for KDP: null for "none", unset to go by the audience (optional). */
+  readingAge?: ReadingAge | null;
   /** Amazon's id for the published paperback, pasted in once it's live; links sales reports to the book (optional). */
   asin?: string;
 }

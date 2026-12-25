@@ -382,3 +382,17 @@ dialog.modal-wide { width: min(1080px, calc(100vw - 32px)); }
 .table-scroll { overflow-x: auto; max-width: 100%; }
 .case-clues { width: 100%; border-collapse: collapse; font-size: 13px; }
 .case-clues th, .case-clues td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+
+/* Upload to KDP: one row per field, in KDP's order */
+.kdp-page-number { display: inline-grid; place-items: center; width: 26px; height: 26px; margin-right: 6px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font: 700 13px "UI Sans", sans-serif; vertical-align: 2px; }
+.kdp-fields { list-style: none; margin: 0; padding: 0; }
+.kdp-field { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 10px 0; border-top: 1px solid var(--line); }
+.kdp-field:first-child { border-top: 0; }
+.kdp-field > input { width: 16px; height: 16px; min-height: 0; margin: 2px 0 0; accent-color: var(--accent); }
+.kdp-field-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.kdp-field-label { font-size: 12px; color: var(--ink-3); font-weight: 600; }
+.kdp-value, .kdp-choice { font-size: 14px; overflow-wrap: anywhere; user-select: all; }
+.kdp-choice { user-select: auto; }
+.kdp-value.long { white-space: pre-wrap; max-height: 180px; overflow: auto; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); font-size: 13px; }
+.kdp-field-missing { color: var(--fail); font-size: 14px; font-weight: 600; }
+.kdp-field.done .kdp-value:not(.long), .kdp-field.done .kdp-choice { color: var(--ink-3); }
