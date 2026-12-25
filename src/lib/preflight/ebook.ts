@@ -43,6 +43,7 @@ export function ebookCheck(project: Project): Check | null {
   if (layout === "text") {
     const plan = sectionsToBlocks(project);
     for (const b of plan.blocks) if (b.type === "chapter" && !b.paragraphs.length) warns.push({ area: "interior", message: `"${b.title || b.kicker}" has no text for the eBook.` });
+    if (plan.asPictures.length) warns.push({ area: "interior", message: `Shown as pictures in the text eBook, because their pages were changed on the Interior tab: ${plan.asPictures.join(", ")}.` });
     if (plan.omitted.length) warns.push({ area: "spec", message: `Left out of the text eBook (nobody can write on a Kindle): ${plan.omitted.join(", ")}.` });
   }
 

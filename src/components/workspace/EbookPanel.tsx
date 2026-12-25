@@ -16,6 +16,7 @@ import { round } from "@/lib/util/ids";
 interface Built {
   layout: "fixed" | "text";
   omitted: string[];
+  asPictures: string[];
   epub: Blob;
   cover: Blob;
   coverUrl: string;
@@ -59,7 +60,7 @@ export function EbookPanel() {
     try {
       const b = await buildEbook(project, preset, (label, f) => setProgress({ label, f }), layout);
       if (built) URL.revokeObjectURL(built.coverUrl);
-      setBuilt({ layout: b.layout, omitted: b.omitted, epub: new Blob([b.epub as BlobPart], { type: "application/epub+zip" }), cover: b.cover, coverUrl: URL.createObjectURL(b.cover), pageWidth: b.pageWidth, pageHeight: b.pageHeight });
+      setBuilt({ layout: b.layout, omitted: b.omitted, asPictures: b.asPictures, epub: new Blob([b.epub as BlobPart], { type: "application/epub+zip" }), cover: b.cover, coverUrl: URL.createObjectURL(b.cover), pageWidth: b.pageWidth, pageHeight: b.pageHeight });
       set((d) => void (d.ebookSize = { bytes: b.epub.byteLength, pages: b.pages, image: preset, layout: b.layout }));
     } catch (err) {
       console.error(err);
@@ -159,6 +160,9 @@ export function EbookPanel() {
           {r.best === "70" ? `70% pays more at $${price!.toFixed(2)}.` : `35% pays more at $${price!.toFixed(2)}${r.seventy.eligible ? ` (the delivery fee on ${round(mb ?? 0, 1)} MB outweighs the higher rate)` : ""}.`}
           {plan !== r.best && ` You chose ${plan}%.`}
         </div>
+      )}
+      {built?.layout === "text" && built.asPictures.length > 0 && (
+        <div className="notice notice-info">Shown as pictures of their pages, because they were changed on the Interior tab: {built.asPictures.join(", ")}. Readers can&rsquo;t resize that text, but it matches your print book.</div>
       )}
       {built?.layout === "text" && built.omitted.length > 0 && (
         <div className="notice notice-info">Left out of the text eBook (nobody can write on a Kindle): {built.omitted.join(", ")}.</div>
