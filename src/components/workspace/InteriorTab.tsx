@@ -110,7 +110,7 @@ export function InteriorTab({ focus, setFocus }: { focus: Focus; setFocus: (f: F
               <PageThumb elements={p.elements} widthPt={g.trimW} heightPt={g.trimH} assets={project.assets} px={120} alt={`Page ${i + 1}`} />
               <span>
                 {i + 1}
-                {p.label ? ` · ${p.label}` : ""}
+                {p.label ? ` ${p.label}` : ""}
               </span>
             </button>
           ))}

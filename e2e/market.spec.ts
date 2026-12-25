@@ -43,7 +43,7 @@ test("with market data, autopilot prices against competitors, fills keywords by 
 
   // The draft was copied to the server's backup folder.
   await page.goto("/settings");
-  await expect(page.getByTestId("backup-card")).toContainText(/[1-9]\d* project\(s\) backed up/, { timeout: 15_000 });
+  await expect(page.getByTestId("backup-card")).toContainText(/[1-9]\d* projects? backed up/, { timeout: 15_000 });
   // Other tests' books may be there too (they ran in other browsers); this browser's own copy is never behind.
   await expect(page.getByTestId("backup-card")).not.toContainText("newer than this browser's copy");
 });

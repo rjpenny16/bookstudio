@@ -5,6 +5,7 @@ import { editionOf } from "@/lib/schema/formats";
 import type { Project } from "@/lib/schema/project";
 import { round } from "@/lib/util/ids";
 import type { Check, Issue } from "./index";
+import { plural } from "@/lib/util/text";
 
 /** The measured eBook size, when it was built from the current page count. */
 export function measuredEbookMb(p: Project): number | null {
@@ -50,7 +51,7 @@ export function ebookCheck(project: Project): Check | null {
   if (MOSTLY_BLANK_TYPES.includes(project.bookType)) warns.push({ area: "spec", message: "Mostly blank books make poor eBooks, and KDP may reject them. Consider print formats only for this book." });
   else if (FILL_IN_TYPES.includes(project.bookType)) warns.push({ area: "listing", message: "Kindle readers can't write in an eBook. Say so in the eBook description (for example \"view or print the pages\") to avoid returns and bad reviews." });
 
-  if (fails.length) return { id: "ebook", title: "Kindle eBook", status: "fail", summary: `${fails.length} eBook problem(s)`, issues: [...fails, ...warns] };
-  if (warns.length) return { id: "ebook", title: "Kindle eBook", status: "warn", summary: `${warns.length} eBook item(s) to check`, issues: warns };
+  if (fails.length) return { id: "ebook", title: "Kindle eBook", status: "fail", summary: plural(fails.length, "eBook problem"), issues: [...fails, ...warns] };
+  if (warns.length) return { id: "ebook", title: "Kindle eBook", status: "warn", summary: `${plural(warns.length, "eBook item")} to check`, issues: warns };
   return { id: "ebook", title: "Kindle eBook", status: "pass", summary: `${layout === "text" ? "Text" : "Fixed-layout"} eBook, ${round(mb ?? 0, 1)} MB; no ISBN needed`, issues: [] };
 }

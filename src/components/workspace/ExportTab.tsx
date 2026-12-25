@@ -85,14 +85,14 @@ export function ExportTab({ report, onGoPreflight }: { report: PreflightReport; 
               Download {draft ? "draft " : ""}KDP package (.zip)
             </button>
             {!approved && (
-              <span id="export-needs-approval" className="muted" style={{ fontSize: 12 }}>
+              <span id="export-needs-approval" className="muted" style={{ fontSize: 13 }}>
                 Tick the box above to enable the download.
               </span>
             )}
           </div>
           {progress && (
             <div className="stack" aria-live="polite">
-              <span className="muted" style={{ fontSize: 12 }}>
+              <span className="muted" style={{ fontSize: 13 }}>
                 <span className="spinner" /> {progress.label}…
               </span>
               <div className="progress">

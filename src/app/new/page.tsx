@@ -8,6 +8,7 @@ import { isValidPaperInk, TRIM_SIZES } from "@/lib/kdp/rules";
 import { createProject, DEFAULT_AUTHOR } from "@/lib/schema/factory";
 import { BOOK_TYPES, isLowContent, type BookType, type InteriorInk, type Paper, type PrintSpec } from "@/lib/schema/project";
 import { saveProject } from "@/lib/storage/db";
+import { useLive } from "@/lib/ui/useLive";
 import { ptToIn, round } from "@/lib/util/ids";
 
 const STARTERS: Record<BookType, string> = {
@@ -24,6 +25,7 @@ const STARTERS: Record<BookType, string> = {
 
 export default function NewBook() {
   const router = useRouter();
+  const live = useLive();
   const [name, setName] = useState("");
   const [author, setAuthor] = useState(DEFAULT_AUTHOR);
   const [bookType, setBookType] = useState<BookType>("notebook");
@@ -71,7 +73,7 @@ export default function NewBook() {
               <div className="field">
                 <label>
                   Working title
-                  <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Daily Gratitude Journal" />
+                  <input readOnly={!live} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Daily Gratitude Journal" />
                 </label>
               </div>
               <div className="field">
@@ -211,7 +213,7 @@ export default function NewBook() {
             {pages < 24 && <div className="notice notice-warn">KDP needs at least 24 pages; you can add more later.</div>}
             {!cg.spineTextAllowed && <div className="notice notice-info">Under 80 pages: no spine text allowed.</div>}
             <span className="badge">{isLowContent(bookType) ? "Low-content book" : "Not low-content"}</span>
-            <button className="btn btn-primary" onClick={create} disabled={busy || !isValidPaperInk(paper, ink)}>
+            <button className="btn btn-primary" onClick={create} disabled={!live || busy || !isValidPaperInk(paper, ink)}>
               {busy && <span className="spinner" />} Create book
             </button>
           </div>

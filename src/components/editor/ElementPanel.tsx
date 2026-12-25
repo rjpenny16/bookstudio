@@ -21,7 +21,7 @@ interface Props {
 function ColorField({ label, value, onChange, allowNone }: { label: string; value: string | null; onChange: (v: string | null) => void; allowNone?: boolean }) {
   return (
     <div className="field">
-      <span style={{ fontWeight: 600, fontSize: 12, color: "var(--ink-2)" }}>{label}</span>
+      <span style={{ fontWeight: 600, fontSize: 13, color: "var(--ink-2)" }}>{label}</span>
       <div className="row">
         <input type="color" aria-label={label} value={value ?? "#ffffff"} disabled={value === null} onChange={(e) => onChange(e.target.value)} />
         {allowNone && (
@@ -45,17 +45,17 @@ export function ElementPanel({ elements, selectedId, onSelect, onUpdate, onReord
     <div className="stack" style={{ gap: 0 }}>
       <div className="prop-section">
         <div className="row-between">
-          <h3 style={{ margin: 0 }}>Layers</h3>
+          <h2 className="panel-title">Layers</h2>
           <span className="counter">{elements.length}</span>
         </div>
         {elements.length === 0 ? (
-          <p className="muted" style={{ margin: 0, fontSize: 12 }}>
+          <p className="muted" style={{ margin: 0, fontSize: 13 }}>
             Empty page. Use the toolbar to add text, shapes, images or patterns.
           </p>
         ) : (
           <ul className="layer-list" role="listbox" aria-label="Layers, top first">
             {reversed.slice(0, 300).map((e) => (
-              <li key={e.id}>
+              <li key={e.id} role="none">
                 <button className="layer-item" role="option" aria-selected={e.id === selectedId} onClick={() => onSelect(e.id === selectedId ? null : e.id)}>
                   <span className="layer-type">{ELEMENT_LABELS[e.type]}</span>
                   <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1 }}>{elementLabel(e)}</span>
@@ -64,14 +64,14 @@ export function ElementPanel({ elements, selectedId, onSelect, onUpdate, onReord
                 </button>
               </li>
             ))}
-            {reversed.length > 300 && <li className="muted" style={{ fontSize: 12 }}>…and {reversed.length - 300} more</li>}
           </ul>
         )}
+        {reversed.length > 300 && <p className="field-hint">…and {reversed.length - 300} more</p>}
       </div>
 
       {!el ? (
         <div className="prop-section">
-          <p className="muted" style={{ fontSize: 12, margin: 0 }}>
+          <p className="muted" style={{ fontSize: 13, margin: 0 }}>
             Select a layer to edit its position, size and style. Every canvas action is also available here from the keyboard.
           </p>
         </div>
@@ -79,11 +79,11 @@ export function ElementPanel({ elements, selectedId, onSelect, onUpdate, onReord
         <>
           <div className="prop-section">
             <div className="row-between">
-              <h3 style={{ margin: 0 }}>{ELEMENT_LABELS[el.type]}</h3>
+              <h2 className="panel-title">{ELEMENT_LABELS[el.type]}</h2>
               {el.provenance && el.provenance.origin !== "human" && (
                 <span className={`badge ${el.provenance.origin === "ai-generated" ? "badge-info" : ""}`} title="Provenance">
                   {el.provenance.origin === "ai-generated" ? "AI-generated" : el.provenance.origin === "generated" ? "Generated" : "Uploaded"}
-                  {el.provenance.humanEdited ? " · edited" : ""}
+                  {el.provenance.humanEdited ? ", edited" : ""}
                 </span>
               )}
             </div>
@@ -142,7 +142,7 @@ export function ElementPanel({ elements, selectedId, onSelect, onUpdate, onReord
               <div className="row">
                 <ColorField label="Color" value={el.color} onChange={(v) => set({ color: v ?? "#000000" })} />
                 <div className="field">
-                  <span style={{ fontWeight: 600, fontSize: 12, color: "var(--ink-2)" }}>Style</span>
+                  <span style={{ fontWeight: 600, fontSize: 13, color: "var(--ink-2)" }}>Style</span>
                   <div className="row">
                     <button className="btn btn-sm" aria-pressed={el.bold} onClick={() => set({ bold: !el.bold })}>
                       Bold

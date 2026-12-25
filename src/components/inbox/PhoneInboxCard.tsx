@@ -35,7 +35,7 @@ export function PhoneInboxCard() {
       setTesting(false);
     }
   };
-  const badge = !status ? null : status.connected ? <span className="badge badge-pass">connected{status.tag ? ` · ${status.tag}` : ""}</span> : status.configured ? <span className="badge badge-warn">not connected</span> : <span className="badge badge-warn">off</span>;
+  const badge = !status ? null : status.connected ? <span className="badge badge-pass">connected{status.tag ? ` as ${status.tag}` : ""}</span> : status.configured ? <span className="badge badge-warn">not connected</span> : <span className="badge badge-warn">off</span>;
   return (
     <div className="card stack">
       <h2 style={{ margin: 0 }}>Phone inbox (Discord)</h2>

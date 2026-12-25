@@ -18,6 +18,7 @@ DM Serif Display: Copyright 2014 - 2017 Adobe Systems Incorporated (http://www.a
 Abril Fatface: Copyright (c) 2011, TypeTogether (www.type-together.com), with Reserved Font Names "Abril" and "Abril Fatface"
 Roboto Slab: Copyright 2018 The Roboto Slab Project Authors (https://github.com/googlefonts/robotoslab)
 Raleway: Copyright 2010 The Raleway Project Authors (impallari@gmail.com), with Reserved Font Name "Raleway".
+Special Gothic, Special Gothic Expanded One, Special Gothic Condensed One (interface only): Copyright 2023 The Special Gothic Project Authors (https://github.com/AlistairMcCready/Special-Gothic/)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

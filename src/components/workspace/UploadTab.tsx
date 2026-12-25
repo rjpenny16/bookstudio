@@ -48,7 +48,7 @@ function FieldRow({ field, done, busy, onCopy, onTick, onFile, onGo }: { field: 
         {field.missing ? (
           <span className="kdp-field-missing">{field.missing}</span>
         ) : field.kind === "text" ? (
-          <span className={`kdp-value${long ? " long" : ""}`}>{field.value || <em className="muted">Leave empty</em>}</span>
+          <span className={`kdp-value${long ? " long" : ""}`} {...(long ? { role: "group", tabIndex: 0, "aria-label": field.label } : {})}>{field.value || <em className="muted">Leave empty</em>}</span>
         ) : (
           <strong className="kdp-choice">{field.value || <em className="muted">Leave empty</em>}</strong>
         )}

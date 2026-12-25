@@ -1,7 +1,6 @@
 "use client";
 
 import { AUTOPILOT_BOOK_TYPES, inferSetup } from "@/lib/agent/setup";
-import { topicFor, type CatalogEntry } from "@/lib/agent/catalog";
 import { ART_CANDIDATES } from "@/lib/agent/constants";
 import { undrawnSubject } from "@/lib/agent/pictures";
 import { THEMES } from "@/lib/art/themes";
@@ -103,130 +102,168 @@ export function CostEstimate({ setup, status, images }: { setup: SetupState; sta
   );
 }
 
-export function SetupForm({ value, onChange, images, disabled, kind }: { value: SetupState; onChange: (s: SetupState) => void; images: ImageStatus | null; disabled?: boolean; /** The kind of book picked first, if one was. */ kind?: CatalogEntry }) {
-  const set = (patch: Partial<SetupState>) => onChange({ ...value, ...patch });
-  const topic = topicFor(kind, value.topic);
-  const r = resolveSetup({ ...value, topic });
-  const art = artEnabled(value, images);
-  const undrawn = r.bookType === "coloring" || r.bookType === "activity" ? undrawnSubject(topic) : null;
+interface FormProps {
+  value: SetupState;
+  onChange: (s: SetupState) => void;
+  images: ImageStatus | null;
+}
+
+/** Says so when the built-in library has no drawings of the subject a picture book asks for. */
+export function UndrawnNotice({ setup }: { setup: SetupState }) {
+  const { bookType } = resolveSetup(setup);
+  const undrawn = bookType === "coloring" || bookType === "activity" ? undrawnSubject(setup.topic) : null;
+  if (!undrawn) return null;
   return (
-    <fieldset className="stack" disabled={disabled} style={{ border: 0, padding: 0, margin: 0 }}>
-      <div className="field-row setup-main">
-        <label className="field" style={{ flex: 2 }}>
-          What is the book about?
-          <input value={value.topic} onChange={(e) => set({ topic: e.target.value })} placeholder={kind ? `e.g. ${kind.ideas[0].topic}` : "e.g. ocean animals coloring book"} />
+    <div className="notice notice-warn" role="status">
+      There are no built-in drawings of &ldquo;{undrawn}&rdquo;, so the pages would show something else. The library has: {THEMES.map((t) => t.label.toLowerCase()).join(", ")}. You can also add your own line art after the book is made.
+    </div>
+  );
+}
+
+/** Everything that is chosen for you unless you change it. */
+export function SetupOptions({ value, onChange, images, topic }: FormProps & { /** The topic to build, when it says more than what was typed. */ topic?: string }) {
+  const set = (patch: Partial<SetupState>) => onChange({ ...value, ...patch });
+  const r = resolveSetup({ ...value, topic: topic ?? value.topic });
+  return (
+    <div className="stack">
+      <div className="field-row">
+        <label className="field">
+          Book type
+          <select value={value.bookType ?? ""} onChange={(e) => set({ bookType: (e.target.value || undefined) as BookType | undefined })}>
+            <option value="">Auto ({typeLabel(r.inferred.bookType)})</option>
+            {AUTOPILOT_BOOK_TYPES.map((t) => (
+              <option key={t} value={t}>
+                {typeLabel(t)}
+              </option>
+            ))}
+          </select>
         </label>
-        <label className="field" style={{ flex: 1 }}>
+        <label className="field">
+          Trim
+          <select value={value.trimId ?? ""} onChange={(e) => set({ trimId: e.target.value || undefined })}>
+            <option value="">Auto ({trimLabel(r.inferred.trimId)})</option>
+            {TRIM_SIZES.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          Pages
+          <input
+            type="number"
+            min={MIN_PAGES}
+            max={MAX_PAGES}
+            step={2}
+            value={value.pageTarget ?? ""}
+            placeholder="Auto"
+            onChange={(e) => set({ pageTarget: e.target.value ? Number(e.target.value) : undefined })}
+          />
+        </label>
+      </div>
+      <div className="field-row">
+        <label className="field">
+          Cover template
+          <select value={value.templateId ?? ""} onChange={(e) => set({ templateId: e.target.value || undefined })}>
+            <option value="">Auto</option>
+            <optgroup label="Vector templates">
+              {COVER_TEMPLATES.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </optgroup>
+            {images?.configured && (
+              <optgroup label="With AI cover art">
+                {ART_COVER_TEMPLATES.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+          </select>
+        </label>
+        <label className="field">
+          Palette
+          <select value={value.paletteId ?? ""} onChange={(e) => set({ paletteId: e.target.value || undefined })}>
+            <option value="">Auto</option>
+            {PALETTES.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          Author / pen name
+          <input value={value.author} onChange={(e) => set({ author: e.target.value })} />
+        </label>
+      </div>
+      <label className="field">
+        Notes (optional)
+        <textarea rows={2} value={value.notes} onChange={(e) => set({ notes: e.target.value })} placeholder="Tone, must-haves, things to avoid" />
+      </label>
+    </div>
+  );
+}
+
+export function CoverArtChoice({ value, onChange, images }: FormProps) {
+  const art = artEnabled(value, images);
+  if (!images?.configured) return null;
+  return (
+    <label className="check">
+      <input type="checkbox" checked={art} disabled={!!value.templateId && !art} onChange={(e) => onChange({ ...value, coverArt: e.target.checked })} />
+      Generate AI cover art ({ART_CANDIDATES} images with {images.model}
+      {images.provider === "codex" ? " through your ChatGPT plan, which adds a few minutes" : ""}; the best one is picked for the cover)
+    </label>
+  );
+}
+
+/** Why that kind of book and that size. */
+export function SetupReasons({ value }: { value: SetupState }) {
+  const { reasons } = resolveSetup(value).inferred;
+  return (
+    <>
+      {value.bookType ? "You set the book type" : `Book type: ${reasons.bookType}`}. {value.trimId ? "You set the size." : `Size: ${reasons.trimId}.`}
+    </>
+  );
+}
+
+/** What will be built, in words: the kind of book, its size and its length. */
+export function setupSummary(value: SetupState): string {
+  const r = resolveSetup(value);
+  return `${typeLabel(r.bookType)}, ${trimLabel(r.trimId)}, ${value.pageTarget ? `${value.pageTarget} pages` : "as many pages as it needs"}`;
+}
+
+export function SetupForm({ value, onChange, images }: FormProps) {
+  const set = (patch: Partial<SetupState>) => onChange({ ...value, ...patch });
+  return (
+    <div className="stack">
+      <div className="field-row setup-main">
+        <label className="field">
+          What is the book about?
+          <input value={value.topic} onChange={(e) => set({ topic: e.target.value })} placeholder="e.g. ocean animals coloring book" />
+        </label>
+        <label className="field">
           Who is it for?
-          <input value={value.audience} onChange={(e) => set({ audience: e.target.value })} placeholder={kind ? kind.audience : "e.g. kids ages 4-8, adults, seniors"} />
+          <input value={value.audience} onChange={(e) => set({ audience: e.target.value })} placeholder="e.g. kids ages 4-8, adults, seniors" />
         </label>
       </div>
       {value.topic.trim() && (
-        <div className="setup-summary" aria-label="Detected setup">
-          <span className="badge badge-accent">{typeLabel(r.bookType)}</span>
-          <span className="badge">{trimLabel(r.trimId)}</span>
-          <span className="badge">{value.pageTarget ? `${value.pageTarget} pages` : "page count: auto"}</span>
-          <span className="muted">
-            {value.bookType ? "Book type set by you" : `Book type: ${r.inferred.reasons.bookType}`}. {value.trimId ? "Trim set by you." : `Trim: ${r.inferred.reasons.trimId}.`}
-          </span>
-        </div>
+        <p className="field-hint" style={{ margin: 0 }} aria-label="Detected setup">
+          {setupSummary(value)}. <SetupReasons value={value} />
+        </p>
       )}
-      {undrawn && (
-        <div className="notice notice-warn" role="status">
-          There are no built-in drawings of &ldquo;{undrawn}&rdquo;, so the pages would show something else. The library has: {THEMES.map((t) => t.label.toLowerCase()).join(", ")}. You can also add your own line art after the book is made.
-        </div>
-      )}
+      <UndrawnNotice setup={value} />
       <details>
         <summary>Advanced</summary>
-        <div className="stack" style={{ marginTop: 10 }}>
-          <div className="field-row">
-            <label className="field">
-              Book type
-              <select value={value.bookType ?? ""} onChange={(e) => set({ bookType: (e.target.value || undefined) as BookType | undefined })}>
-                <option value="">Auto ({typeLabel(r.inferred.bookType)})</option>
-                {AUTOPILOT_BOOK_TYPES.map((t) => (
-                  <option key={t} value={t}>
-                    {typeLabel(t)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
-              Trim
-              <select value={value.trimId ?? ""} onChange={(e) => set({ trimId: e.target.value || undefined })}>
-                <option value="">Auto ({trimLabel(r.inferred.trimId)})</option>
-                {TRIM_SIZES.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
-              Pages
-              <input
-                type="number"
-                min={MIN_PAGES}
-                max={MAX_PAGES}
-                step={2}
-                value={value.pageTarget ?? ""}
-                placeholder="Auto"
-                onChange={(e) => set({ pageTarget: e.target.value ? Number(e.target.value) : undefined })}
-              />
-            </label>
-          </div>
-          <div className="field-row">
-            <label className="field">
-              Cover template
-              <select value={value.templateId ?? ""} onChange={(e) => set({ templateId: e.target.value || undefined })}>
-                <option value="">Auto</option>
-                <optgroup label="Vector templates">
-                  {COVER_TEMPLATES.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-                </optgroup>
-                {images?.configured && (
-                  <optgroup label="With AI cover art">
-                    {ART_COVER_TEMPLATES.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
-              </select>
-            </label>
-            <label className="field">
-              Palette
-              <select value={value.paletteId ?? ""} onChange={(e) => set({ paletteId: e.target.value || undefined })}>
-                <option value="">Auto</option>
-                {PALETTES.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
-              Author / pen name
-              <input value={value.author} onChange={(e) => set({ author: e.target.value })} />
-            </label>
-          </div>
-          <label className="field">
-            Notes (optional)
-            <textarea rows={2} value={value.notes} onChange={(e) => set({ notes: e.target.value })} placeholder="Tone, must-haves, things to avoid" />
-          </label>
+        <div style={{ marginTop: 14 }}>
+          <SetupOptions value={value} onChange={onChange} images={images} />
         </div>
       </details>
-      {images?.configured && (
-        <label className="check">
-          <input type="checkbox" checked={art} disabled={!!value.templateId && !art} onChange={(e) => set({ coverArt: e.target.checked })} />
-          Generate AI cover art ({ART_CANDIDATES} images with {images.model}
-          {images.provider === "codex" ? " through your ChatGPT plan, which adds a few minutes" : ""}; the best one is picked for the cover)
-        </label>
-      )}
-    </fieldset>
+      <CoverArtChoice value={value} onChange={onChange} images={images} />
+    </div>
   );
 }

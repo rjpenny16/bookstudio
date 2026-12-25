@@ -33,8 +33,10 @@ export function NumberField({ label, value, onCommit, step = 0.01, min, max, dig
   return (
     <div className="field">
       <label>
-        {label}
-        {suffix ? <span className="field-hint"> ({suffix})</span> : null}
+        <span>
+          {label}
+          {suffix ? <span className="field-hint"> ({suffix})</span> : null}
+        </span>
         <input
           type="number"
           value={text}

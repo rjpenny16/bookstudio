@@ -121,7 +121,7 @@ export function EbookPanel() {
       </div>
       {progress && (
         <div className="stack" aria-live="polite">
-          <span className="muted" style={{ fontSize: 12 }}>
+          <span className="muted" style={{ fontSize: 13 }}>
             <span className="spinner" /> {progress.label}…
           </span>
           <div className="progress">

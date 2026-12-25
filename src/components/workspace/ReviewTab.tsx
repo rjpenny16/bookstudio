@@ -239,7 +239,7 @@ export function ReviewTab({ report, onGo }: { report: PreflightReport; onGo: (ta
                   <button className="link-btn" onClick={() => goTo(it.target)}>
                     {it.label}
                   </button>
-                  <div className="muted" style={{ fontSize: 12 }}>
+                  <div className="muted" style={{ fontSize: 13 }}>
                     {it.detail}
                   </div>
                 </div>
@@ -297,7 +297,7 @@ export function ReviewTab({ report, onGo }: { report: PreflightReport; onGo: (ta
               Pages
             </h2>
             <span className="muted" style={{ fontSize: 13 }}>
-              {n} pages · {project.spec.widthIn}&quot; × {project.spec.heightIn}&quot;
+              {n} pages, {project.spec.widthIn}&quot; × {project.spec.heightIn}&quot;
             </span>
           </div>
           <div className="chip-list" role="tablist" aria-label="Book sections">
@@ -323,9 +323,9 @@ export function ReviewTab({ report, onGo }: { report: PreflightReport; onGo: (ta
                 ‹
               </button>
               <div className="flip-page">
-                <PageThumb key={current.id} elements={current.elements} widthPt={g.trimW} heightPt={g.trimH} assets={project.assets} px={360} alt={`Book page ${pages[at] + 1}`} />
-                <span className="muted" style={{ fontSize: 12 }}>
-                  {group.label}: {at + 1} of {pages.length} · book page {pages[at] + 1}
+                <PageThumb key={current.id} elements={current.elements} widthPt={g.trimW} heightPt={g.trimH} assets={project.assets} px={380} alt={`Book page ${pages[at] + 1}`} />
+                <span className="muted" style={{ fontSize: 13 }}>
+                  {group.label}: {at + 1} of {pages.length} (book page {pages[at] + 1})
                 </span>
               </div>
               <button className="btn btn-sm" aria-label="Next page" disabled={at >= pages.length - 1} onClick={() => setPageAt(at + 1)}>
@@ -341,7 +341,7 @@ export function ReviewTab({ report, onGo }: { report: PreflightReport; onGo: (ta
                   <span>{pi + 1}</span>
                 </button>
               ))}
-              {pages.length > 40 && <span className="muted" style={{ alignSelf: "center", fontSize: 12 }}>+{pages.length - 40} more</span>}
+              {pages.length > 40 && <span className="muted" style={{ alignSelf: "center", fontSize: 13 }}>+{pages.length - 40} more</span>}
             </div>
           )}
           {group?.chapter && project.mystery && (
@@ -428,7 +428,7 @@ export function ReviewTab({ report, onGo }: { report: PreflightReport; onGo: (ta
               List price (USD)
               <input type="number" min={0} step={0.01} value={m.listPriceUsd} onChange={(e) => setMeta((d) => void (d.listPriceUsd = Number(e.target.value) || 0))} />
             </label>
-            <span className="muted" style={{ fontSize: 13 }}>Categories: {m.categories.join(" · ") || "none yet"}</span>
+            <span className="muted" style={{ fontSize: 13 }}>Categories: {m.categories.join("; ") || "none yet"}</span>
           </div>
           {v.errors.map((e) => (
             <div key={e} className="notice notice-fail">
@@ -462,7 +462,7 @@ export function ReviewTab({ report, onGo }: { report: PreflightReport; onGo: (ta
                 </span>
                 <div>
                   <strong>{r.label}</strong> <span className="muted">{r.points}/{r.max}</span>
-                  <div className="muted" style={{ fontSize: 12 }}>
+                  <div className="muted" style={{ fontSize: 13 }}>
                     {r.detail}
                   </div>
                 </div>
@@ -501,7 +501,7 @@ export function ReviewTab({ report, onGo }: { report: PreflightReport; onGo: (ta
           <h2 id="review-disclosure" style={{ margin: 0 }}>
             AI disclosure
           </h2>
-          <div className="grid grid-3" style={{ gap: 8 }}>
+          <div className="disclosures">
             {disclosure("text", "Text", usage.text)}
             {disclosure("images", "Images", usage.images || usage.drawings)}
             {disclosure("translation", "Translations", false)}
@@ -535,7 +535,7 @@ export function ReviewTab({ report, onGo }: { report: PreflightReport; onGo: (ta
             {busy === "export" && <span className="spinner" />} Export {report.blocking ? "draft " : ""}KDP package (.zip)
           </button>
           {!approved && (
-            <span id="export-needs-approval" className="muted" style={{ fontSize: 12 }}>
+            <span id="export-needs-approval" className="muted" style={{ fontSize: 13 }}>
               Tick the box above to enable the export.
             </span>
           )}

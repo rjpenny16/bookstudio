@@ -22,6 +22,7 @@ import type { MysteryAsk } from "./mystery";
 import { genreOfProject } from "@/lib/cover/genres";
 import { keepCandidates } from "@/lib/cover/artLibrary";
 import { keepInLibrary } from "@/lib/storage/artLibrary";
+import { plural } from "@/lib/util/text";
 
 /**
  * The Review screen's "Regenerate with feedback" actions. Each reruns one
@@ -140,7 +141,7 @@ export async function regenerateCoverWithAi(project: Project, feedback: string, 
       d.coverArt = { candidates: keepCandidates([...gen.candidates, ...prev], gen.candidates[pick.index].id), chosenId: gen.candidates[pick.index].id, pickReason: pick.reason };
     });
     next = await designCover(next, { ...c, templateId: layout, palette, candidateId: gen.candidates[pick.index].id });
-    const failed = gen.errors.length ? ` ${gen.errors.length} image request(s) failed: ${gen.errors[0]}` : "";
+    const failed = gen.errors.length ? ` ${plural(gen.errors.length, "image request")} failed: ${gen.errors[0]}` : "";
     return { project: withRuns(next, runs), summary: `New art: picked "${gen.candidates[pick.index].name}" of ${gen.candidates.length}. ${pick.reason}${failed}` };
   }
   const res = await callAi(
@@ -188,7 +189,7 @@ export async function retitleWithAi(project: Project, feedback: string, signal?:
     if (run) d.modelRuns.push(run);
   });
   const r = await applyTitle(withOptions, checked.ideas[0]);
-  return { project: r.project, summary: `${r.summary} ${checked.ideas.length - 1} other idea(s) are under it.` };
+  return { project: r.project, summary: `${r.summary} ${plural(checked.ideas.length - 1, "other idea")} under it.` };
 }
 
 /** What a chat message is about: the model's reading, or the rule-based one offline or when the call fails. */

@@ -1,4 +1,5 @@
 import type { Element, Project } from "@/lib/schema/project";
+import { plural } from "@/lib/util/text";
 
 export interface AiUsage {
   text: boolean;
@@ -43,7 +44,7 @@ export function aiUsage(project: Project): AiUsage {
   // Collapse the per-page entries for readability.
   const pagesWithAi = [...textSources].filter((s) => s.startsWith("interior")).length;
   const text = [...textSources].filter((s) => !s.startsWith("interior"));
-  if (pagesWithAi) text.unshift(`${pagesWithAi} interior page(s)`);
+  if (pagesWithAi) text.unshift(plural(pagesWithAi, "interior page"));
   const drawings = project.cover.elements.some(isDrawing) || project.interior.pages.some((p) => p.elements.some(isDrawing));
   return { text: textSources.size > 0, images: imageSources.size > 0, drawings, textSources: text, imageSources: [...imageSources] };
 }

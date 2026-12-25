@@ -184,7 +184,7 @@ export function CoverTab({ focusId }: { focusId: string | null }) {
       <button className="btn btn-sm btn-primary" onClick={() => rebuild()} disabled={busy}>
         {busy && <span className="spinner" />} Build cover from listing
       </button>
-      <p className="muted" style={{ fontSize: 12, margin: 0 }}>
+      <p className="muted" style={{ fontSize: 13, margin: 0 }}>
         Uses title, subtitle, author and the first paragraph of the description. Replaces the current cover design (undo is available).
       </p>
       {error && <div className="notice notice-fail">{error}</div>}

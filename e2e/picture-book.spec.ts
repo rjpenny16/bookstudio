@@ -11,11 +11,11 @@ test("pick a coloring book on the home page, review it, and get every answer and
 
   // A kind, then an idea. The form fills itself in.
   await page.goto("/");
-  await page.getByRole("button", { name: /^Kids' coloring book/ }).click();
-  const idea = page.getByRole("button", { name: "ocean animals coloring book" });
+  await page.getByRole("button", { name: "Kids' coloring book" }).click();
+  const idea = page.getByRole("button", { name: "ocean animals" });
   await idea.click();
   await expect(idea).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByLabel("What is the book about?")).toHaveValue("ocean animals coloring book");
+  await expect(page.getByLabel("What is the book about?")).toHaveValue("ocean animals");
   await expect(page.getByLabel("Who is it for?")).toHaveValue(/kids/i);
   await page.getByRole("button", { name: "Create my book" }).click();
   await expect(page).toHaveURL(/\/projects\/prj_[^#]+#review/, { timeout: 90_000 });

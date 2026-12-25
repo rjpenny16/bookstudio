@@ -6,6 +6,7 @@ import { hardcoverProject, hardcoverReady } from "@/lib/schema/hardcover";
 import { isLowContent, type Project } from "@/lib/schema/project";
 import { round } from "@/lib/util/ids";
 import type { Check, Issue } from "./index";
+import { plural } from "@/lib/util/text";
 
 const digits = (s: string) => s.replace(/[-\s]/g, "");
 
@@ -65,7 +66,7 @@ export function hardcoverCheck(project: Project): Check | null {
   }
 
   const sizeNote = `${round(cg.width / 72, 3)}" x ${round(cg.height / 72, 3)}" cover, spine ${round(cg.spine / 72, 3)}"`;
-  if (fails.length) return { id: "hardcover", title: "Hardcover", status: "fail", summary: `${fails.length} hardcover problem(s)`, issues: [...fails, ...warns], fix };
-  if (warns.length) return { id: "hardcover", title: "Hardcover", status: "warn", summary: `${warns.length} hardcover item(s) to finish`, issues: warns };
+  if (fails.length) return { id: "hardcover", title: "Hardcover", status: "fail", summary: plural(fails.length, "hardcover problem"), issues: [...fails, ...warns], fix };
+  if (warns.length) return { id: "hardcover", title: "Hardcover", status: "warn", summary: `${plural(warns.length, "hardcover item")} to finish`, issues: warns };
   return { id: "hardcover", title: "Hardcover", status: "pass", summary: `Ready: ${sizeNote}, matches KDP's calculator`, issues: [] };
 }

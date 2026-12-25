@@ -87,7 +87,7 @@ export default function Schedule() {
           <div className="card stack" style={{ marginBottom: 16 }}>
             <div className="row-between">
               <h2 style={{ margin: 0 }}>
-                Waiting for a week<span className="muted" style={{ fontWeight: 500 }}> · {backlog.length}</span>
+                Waiting for a week{backlog.length ? ` (${backlog.length})` : ""}
               </h2>
               <button className="btn btn-primary btn-sm" disabled={busy || !backlog.length} onClick={autoPlan} title="Put each waiting format into the earliest week with a free slot, oldest books first">
                 Plan all into free weeks
@@ -144,7 +144,11 @@ export default function Schedule() {
                       <tr key={w}>
                         <td style={{ whiteSpace: "nowrap" }}>
                           {weekLabel(w)}
-                          {w === thisWeek && <div className="badge badge-accent">this week</div>}
+                          {w === thisWeek && (
+                            <div>
+                              <span className="badge badge-accent">this week</span>
+                            </div>
+                          )}
                         </td>
                         {FORMAT_KINDS.map((k) => {
                           const items = weekItems(refs, w, k);
@@ -165,7 +169,7 @@ export default function Schedule() {
                                 ))}
                                 {items.length > TITLE_LIMITS.creationsPerFormatPerWeek && <span className="badge badge-fail">over the limit</span>}
                                 {free > 0 && (
-                                  <span className="muted" style={{ fontSize: 12 }}>
+                                  <span className="muted" style={{ fontSize: 13 }}>
                                     {free} free slot{free === 1 ? "" : "s"}
                                   </span>
                                 )}
@@ -195,7 +199,7 @@ function WeekSelect({ refs, self, weeks, disabled, onPick }: { refs: EditionRef[
         const free = openSlots(usage(rest, w)[self.edition.kind]);
         return (
           <option key={w} value={w} disabled={free === 0}>
-            {weekLabel(w)} · {free} free
+            {weekLabel(w)}, {free} free
           </option>
         );
       })}

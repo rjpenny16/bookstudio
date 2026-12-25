@@ -111,7 +111,7 @@ function PrintSettingsForm({ onClose, project }: { onClose: () => void; project:
         )}
         {!isValidPaperInk(spec.paper, spec.ink) && <div className="notice notice-fail">Cream paper is only available with black ink.</div>}
         <div className="notice notice-info">
-          {n} pages → spine {spineWidthIn(spec, n).toFixed(4)}". Allowed page count for this paper/ink: {range.min}–{range.max}.
+          {n} pages, spine {spineWidthIn(spec, n).toFixed(4)}". Allowed page count for this paper/ink: {range.min}–{range.max}.
         </div>
         <hr />
         <h3>Page numbers</h3>

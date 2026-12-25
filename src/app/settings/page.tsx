@@ -11,6 +11,7 @@ import { PhoneInboxCard } from "@/components/inbox/PhoneInboxCard";
 import { MarketDataCard } from "@/components/market/MarketDataCard";
 import { AutoPlanCard } from "@/components/settings/AutoPlanCard";
 import { BackupCard } from "@/components/settings/BackupCard";
+import { plural } from "@/lib/util/text";
 
 type Capability = "text" | "vision" | "images";
 interface Capabilities {
@@ -102,9 +103,9 @@ export default function Settings() {
         <h2 style={{ margin: 0 }}>Capabilities</h2>
         {caps ? (
           <ul style={{ listStyle: "none", margin: 0, padding: 0 }} aria-label="Capabilities">
-            <CapabilityRow id="text" name="Writing (briefs, content, listings)" active={caps.text.provider !== "offline"} badge={caps.text.provider === "offline" ? "offline templates" : `${caps.text.provider} · ${caps.text.model}`} detail={caps.text.detail} onTest={() => test("text")} result={tests.text} testing={testing === "text"} />
+            <CapabilityRow id="text" name="Writing (briefs, content, listings)" active={caps.text.provider !== "offline"} badge={caps.text.provider === "offline" ? "offline templates" : `${caps.text.model} (${caps.text.provider})`} detail={caps.text.detail} onTest={() => test("text")} result={tests.text} testing={testing === "text"} />
             <CapabilityRow id="vision" name="Vision review (cover, pages, art pick)" active={caps.vision.available} badge={caps.vision.available === false ? "off" : caps.text.model} detail={caps.vision.detail} onTest={() => test("vision")} result={tests.vision} testing={testing === "vision"} />
-            <CapabilityRow id="images" name="AI cover art" active={caps.images.configured} badge={caps.images.configured ? `${caps.images.provider} · ${caps.images.model}` : "off"} detail={caps.images.detail} onTest={() => test("images")} result={tests.images} testing={testing === "images"} />
+            <CapabilityRow id="images" name="AI cover art" active={caps.images.configured} badge={caps.images.configured ? `${caps.images.model} (${caps.images.provider})` : "off"} detail={caps.images.detail} onTest={() => test("images")} result={tests.images} testing={testing === "images"} />
           </ul>
         ) : (
           <span className="muted">Checking…</span>
@@ -166,7 +167,7 @@ export default function Settings() {
         <PhoneInboxCard />
         <div className="card stack">
           <h2 style={{ margin: 0 }}>Your data</h2>
-          <p className="muted" style={{ margin: 0 }}>{count ?? "…"} project(s) stored in this browser. They are also copied to the server&apos;s backup folder (see Backup); an export file is a copy you can keep anywhere.</p>
+          <p className="muted" style={{ margin: 0 }}>{count === null ? "Projects are" : plural(count, "project")} stored in this browser. They are also copied to the server&apos;s backup folder (see Backup); an export file is a copy you can keep anywhere.</p>
           <button className="btn" onClick={exportAll}>Export entire workspace (.json)</button>
           <p className="field-hint" style={{ margin: 0 }}>Single projects can be exported from their Export tab and imported from the Projects page.</p>
         </div>

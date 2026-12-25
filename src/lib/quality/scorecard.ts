@@ -2,6 +2,7 @@ import type { Check, FixId, PreflightReport } from "@/lib/preflight";
 import type { Project } from "@/lib/schema/project";
 import type { Severity } from "./content";
 import type { QualityReport } from "./index";
+import { plural } from "@/lib/util/text";
 
 /**
  * The ready-to-publish scorecard: one number out of 100 that combines KDP
@@ -34,13 +35,12 @@ const COST: Record<Severity, number> = { high: 6, medium: 2, low: 0.5 };
 
 const status = (points: number, max: number): RowStatus => (points >= max * 0.8 ? "pass" : points >= max * 0.5 ? "warn" : "fail");
 const deduct = (max: number, severities: Severity[]) => Math.max(0, max - severities.reduce((n, s) => n + COST[s], 0));
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 function counts(severities: Severity[]): string {
   const c = { high: 0, medium: 0, low: 0 };
   for (const s of severities) c[s]++;
   const parts = (["high", "medium", "low"] as const).filter((k) => c[k]).map((k) => `${c[k]} ${k}`);
-  return parts.length ? parts.join(", ") : "no findings";
+  return parts.length ? parts.join(", ") : "No findings";
 }
 
 export function scorecard(project: Project, report: PreflightReport, quality: QualityReport): Scorecard {
@@ -75,7 +75,7 @@ export function scorecard(project: Project, report: PreflightReport, quality: Qu
     id: "design",
     label: "Cover & pages",
     status: status(dz, 20),
-    detail: `${counts(design)}${seen ? ` · visual review ${visual.score}/10${visual.thumbnailReadable ? "" : ", title hard to read as a thumbnail"}` : " · no visual review yet"}`,
+    detail: `${counts(design)}${seen ? `, visual review ${visual.score}/10${visual.thumbnailReadable ? "" : ", title hard to read as a thumbnail"}` : ", no visual review yet"}`,
     points: dz,
     max: 20,
   });
@@ -86,7 +86,7 @@ export function scorecard(project: Project, report: PreflightReport, quality: Qu
   const critique = quality.reviews.listing;
   const critiqued = critique && critique.provider !== "offline";
   if (critiqued) ls = Math.min(ls, (15 * critique.score) / 10);
-  rows.push({ id: "listing", label: "Listing", status: status(ls, 15), detail: `${counts(listing)}${critiqued ? ` · critique ${critique.score}/10` : ""}`, points: ls, max: 15 });
+  rows.push({ id: "listing", label: "Listing", status: status(ls, 15), detail: `${counts(listing)}${critiqued ? `, critique ${critique.score}/10` : ""}`, points: ls, max: 15 });
 
   // Disclosure (10): KDP requires it, and only the publisher can confirm it.
   const confirmed = project.metadata.aiDisclosure.confirmed;

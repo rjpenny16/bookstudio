@@ -9,6 +9,7 @@ import type { ContentNeed } from "./blueprint";
 import { contentCount, rewriteSection, type ContentAsk } from "./content";
 import { storyPagesNeeded } from "@/lib/generators/pages";
 import { caseFile, chapterRequest, mysterySizing, type MysteryAsk, type MysteryPlan, type WrittenChapter } from "./mystery";
+import { plural } from "@/lib/util/text";
 
 /**
  * "Regenerate with feedback" for one interior section. Content sections
@@ -115,7 +116,7 @@ export async function regenerateSection(project: Project, sectionId: string, fee
     const others = project.interior.sections.filter((s) => !skip.has(s.id) && !("part" in s.config && s.config.part === "solutions")).map((s) => s.config);
     const r = await rewriteSection(cfg, need, others, ask, { sectionTitle: sec.label, feedback });
     cfg = r.config;
-    summary = r.written ? `Rewrote ${r.written} of ${contentCount(cfg)} item(s)${r.kept ? `; kept ${r.kept} earlier one(s) to fill the section` : ""}.` : `No usable new content came back, so the section kept its items${isPuzzle(cfg) ? " (in new puzzle layouts)" : ""}.`;
+    summary = r.written ? `Rewrote ${r.written} of ${plural(contentCount(cfg), "item")}${r.kept ? `; kept ${plural(r.kept, "earlier one")} to fill the section` : ""}.` : `No usable new content came back, so the section kept its items${isPuzzle(cfg) ? " (in new puzzle layouts)" : ""}.`;
   } else {
     summary = `New ${cfg.kind === "coloring-pages" ? "drawings" : isActivity(cfg) ? "activities" : estimatePageCount(cfg) ? "puzzles" : "pages"} generated.`;
   }

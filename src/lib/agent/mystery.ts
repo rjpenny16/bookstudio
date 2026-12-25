@@ -13,6 +13,7 @@ import type { SectionInput } from "@/lib/schema/factory";
 import { paperbackSpec } from "@/lib/schema/spec";
 import type { PrintSpec } from "@/lib/schema/project";
 import { clampPageTarget, MIN_PAGES, puzzleConfig, puzzleContent, type Sizing } from "./blueprint";
+import { plural } from "@/lib/util/text";
 
 /**
  * Murder mystery books: a story in chapters, each ending in puzzles whose
@@ -464,7 +465,7 @@ export async function planMystery(ask: MysteryAsk, z: MysterySizing, i: MysteryI
       const again = { ...checkMysteryPlan(second.output, z), runId: second.runId };
       if ((best.fatal && !again.fatal) || (again.fatal === best.fatal && again.problems.length <= best.problems.length)) best = again;
     }
-    notes.push(best.problems.length ? `Case plan: the fair-play check still found ${best.problems.length} problem(s) after a second plan: ${best.problems.slice(0, 3).join(" ")}` : "Case plan: the first plan failed the fair-play check; the second passed.");
+    notes.push(best.problems.length ? `Case plan: the fair-play check still found ${plural(best.problems.length, "problem")} after a second plan: ${best.problems.slice(0, 3).join(" ")}` : "Case plan: the first plan failed the fair-play check; the second passed.");
   }
   if (best.fatal) {
     const fallback = offlineMystery(i.topic, i.topic.length);

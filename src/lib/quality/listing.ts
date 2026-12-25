@@ -4,6 +4,7 @@ import { FILLER, packKeywords } from "@/lib/market/keywords";
 import type { KeywordMetric } from "@/lib/market/types";
 import type { BookType, ListingMetadata } from "@/lib/schema/project";
 import type { Severity } from "./content";
+import { plural } from "@/lib/util/text";
 
 /**
  * Rule-based listing critique. It works offline and runs alongside the model
@@ -63,7 +64,7 @@ export function critiqueListingRules(m: ListingMetadata, facts: ListingFacts): L
 
   // Keywords
   const kws = m.keywords.map((k) => k.trim()).filter(Boolean);
-  if (kws.length && kws.length < LISTING.maxKeywords) notes.push({ field: "keywords", severity: "medium", issue: `${LISTING.maxKeywords - kws.length} keyword slot(s) unused.`, suggestion: "Fill every slot with a different buyer search phrase." });
+  if (kws.length && kws.length < LISTING.maxKeywords) notes.push({ field: "keywords", severity: "medium", issue: `${plural(LISTING.maxKeywords - kws.length, "keyword slot")} unused.`, suggestion: "Fill every slot with a different buyer search phrase." });
   const short = kws.filter((k) => k.split(/\s+/).length === 1);
   if (short.length >= 3) notes.push({ field: "keywords", severity: "low", issue: `${short.length} keywords are single words.`, suggestion: "Multi-word phrases that match how buyers search (\"large print sudoku for seniors\") work better than single words." });
   const head = new Map<string, number>();

@@ -11,6 +11,7 @@ import { genreOfProject } from "@/lib/cover/genres";
 import { addLibraryArt, keepCandidates, type LibraryArt } from "@/lib/cover/artLibrary";
 import { keepInLibrary } from "@/lib/storage/artLibrary";
 import { ArtLibrary } from "./ArtLibrary";
+import { plural } from "@/lib/util/text";
 
 const COUNT = 4;
 
@@ -87,7 +88,7 @@ export function CoverArtPanel({ onUse, busy, palette }: { onUse: (candidateId: s
         d.modelRuns.push(...res.runs);
       });
       keepInLibrary(useProjectStore.getState().project!, res.candidates, res.runs);
-      setMessage(res.errors.length ? { kind: "fail", text: `${res.candidates.length} image(s) generated; ${res.errors.join("; ")}` } : { kind: "info", text: `${res.candidates.length} new candidate(s). Pick one to put it on the cover.` });
+      setMessage(res.errors.length ? { kind: "fail", text: `${plural(res.candidates.length, "image")} generated; ${res.errors.join("; ")}` } : { kind: "info", text: `${plural(res.candidates.length, "new candidate")}. Pick one to put it on the cover.` });
     });
 
   const addFromLibrary = (art: LibraryArt) => {
@@ -113,7 +114,7 @@ export function CoverArtPanel({ onUse, busy, palette }: { onUse: (candidateId: s
   const codex = status.provider === "codex";
   if (!status.configured)
     return (
-      <div className="notice notice-info" style={{ fontSize: 12 }}>
+      <div className="notice notice-info" style={{ fontSize: 13 }}>
         <strong>AI cover art</strong>: set <code>OPENAI_API_KEY</code>, or <code>IMAGE_PROVIDER=codex</code> to use your ChatGPT subscription, on the server to generate artwork for the art templates. See Settings.
       </div>
     );
@@ -150,7 +151,7 @@ export function CoverArtPanel({ onUse, busy, palette }: { onUse: (candidateId: s
       {concepts.length > 0 && (
         <div className="row">
           <button className="btn btn-sm btn-primary" onClick={generate} disabled={!!working || !concepts.some((c) => c.prompt.trim())}>
-            {working === "generate" && <span className="spinner" />} Generate {concepts.filter((c) => c.prompt.trim()).length} image(s)
+            {working === "generate" && <span className="spinner" />} Generate {plural(concepts.filter((c) => c.prompt.trim()).length, "image")}
           </button>
           {working === "generate" && (
             <>
@@ -183,8 +184,8 @@ export function CoverArtPanel({ onUse, busy, palette }: { onUse: (candidateId: s
               return (
                 <div key={c.id} role="listitem" aria-label={c.name} className="stack" style={{ gap: 4, border: `2px solid ${c.id === chosen ? "var(--accent)" : "var(--line)"}`, borderRadius: 8, padding: 4 }}>
                   <img src={c.dataUrl} alt={`Cover art: ${c.name}`} style={{ width: "100%", aspectRatio: `${c.widthPx} / ${c.heightPx}`, objectFit: "cover", borderRadius: 4 }} />
-                  <span style={{ fontSize: 11 }}>
-                    {c.name} · {Math.round(layoutDpi(c.layout as ArtTemplateId, cg, c.widthPx, c.heightPx))} DPI
+                  <span style={{ fontSize: 13 }}>
+                    {c.name}, {Math.round(layoutDpi(c.layout as ArtTemplateId, cg, c.widthPx, c.heightPx))} DPI
                   </span>
                   <button className="btn btn-sm" onClick={() => onUse(c.id)} disabled={busy || !!working}>
                     {c.id === chosen ? "On cover" : "Use this"}
@@ -200,7 +201,7 @@ export function CoverArtPanel({ onUse, busy, palette }: { onUse: (candidateId: s
         </>
       )}
       {dpi !== null && (
-        <div className={`notice ${dpi >= 300 ? "notice-pass" : "notice-warn"}`} style={{ fontSize: 12 }}>
+        <div className={`notice ${dpi >= 300 ? "notice-pass" : "notice-warn"}`} style={{ fontSize: 13 }}>
           Cover art prints at {Math.round(dpi)} DPI{artAsset?.upscaledFrom ? ` (upscaled from ${artAsset.upscaledFrom.widthPx}×${artAsset.upscaledFrom.heightPx} px to ${artAsset.widthPx}×${artAsset.heightPx})` : ""}. KDP recommends 300.
         </div>
       )}

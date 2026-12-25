@@ -21,7 +21,7 @@ function details(it: InboxItem): string {
   if (it.idea.pageTarget) bits.push(`${it.idea.pageTarget} pages`);
   if (it.idea.trimId) bits.push(TRIM_SIZES.find((t) => t.id === it.idea.trimId)?.label ?? it.idea.trimId);
   if (!it.idea.coverArt) bits.push("no cover art");
-  return bits.join(" · ");
+  return bits.join(", ");
 }
 
 export default function InboxPage() {
@@ -75,12 +75,12 @@ export default function InboxPage() {
                 <span className={`badge ${STATUS[it.status].cls}`}>{STATUS[it.status].label}</span>
               </div>
               <div className="muted" style={{ fontSize: 13 }}>
-                &ldquo;{it.text.split("\n")[0]}&rdquo; · sent {when(it.createdAt)}
-                {details(it) ? ` · ${details(it)}` : ""}
+                &ldquo;{it.text.split("\n")[0]}&rdquo;, sent {when(it.createdAt)}
+                {details(it) ? `, ${details(it)}` : ""}
               </div>
               {it.result && (
                 <div style={{ fontSize: 13 }}>
-                  {it.result.pages} pages · preflight {it.result.preflight.passed}/{it.result.preflight.total}
+                  {it.result.pages} pages, preflight {it.result.preflight.passed}/{it.result.preflight.total}
                   {it.result.preflight.blocking ? `, ${it.result.preflight.blocking} to fix` : ""}
                 </div>
               )}

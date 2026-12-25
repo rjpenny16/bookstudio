@@ -16,11 +16,11 @@ export function QuotaStrip({ refs, plannerLink = true }: { refs: EditionRef[]; p
   const now = useNow();
   const u = usage(refs, weekKey(now));
   return (
-    <div className="card stack" style={{ marginBottom: 16 }} aria-label="KDP weekly title allowance">
+    <section className="card stack quota" aria-label="KDP weekly title allowance">
       <div className="row-between">
         <h2 style={{ margin: 0 }}>This week on KDP</h2>
         <span className="row" style={{ gap: 8 }}>
-          <span className="muted" style={{ fontSize: 12 }} title="KDP's weekly limits reset every Sunday at 00:00 UTC">
+          <span className="muted" title="KDP's weekly limits reset every Sunday at 00:00 UTC">
             Resets in {resetsIn(now)}
           </span>
           {plannerLink && (
@@ -39,16 +39,16 @@ export function QuotaStrip({ refs, plannerLink = true }: { refs: EditionRef[]; p
             <div key={k} className="stat">
               <span className="stat-label">{FORMAT_LABEL[k]}</span>
               <span className="stat-value">
-                {r.creations} <span className="muted" style={{ fontSize: 13, fontWeight: 500 }}>of {TITLE_LIMITS.creationsPerFormatPerWeek} new titles left</span>
+                {r.creations} <span className="muted" style={{ fontSize: 15 }}>of {TITLE_LIMITS.creationsPerFormatPerWeek} new titles left</span>
               </span>
               <span className="stat-sub">
-                {f.submitted} of {TITLE_LIMITS.submissionsPerFormatPerWeek} submissions used{f.planned ? ` · ${f.planned} planned` : ""}
+                {f.submitted} of {TITLE_LIMITS.submissionsPerFormatPerWeek} submissions used{f.planned ? `, ${f.planned} planned` : ""}
                 {full && <span className="badge badge-warn" style={{ marginLeft: 6 }}>full</span>}
               </span>
             </div>
           );
         })}
       </div>
-    </div>
+    </section>
   );
 }
