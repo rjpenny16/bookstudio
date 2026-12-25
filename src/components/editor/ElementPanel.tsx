@@ -160,7 +160,7 @@ export function ElementPanel({ elements, selectedId, onSelect, onUpdate, onReord
             </div>
           )}
 
-          {(el.type === "rect" || el.type === "ellipse" || el.type === "path") && (
+          {(el.type === "rect" || el.type === "ellipse" || (el.type === "path" && !el.layers)) && (
             <div className="prop-section">
               <div className="row">
                 <ColorField label="Fill" value={el.fill} allowNone onChange={(v) => set({ fill: v })} />

@@ -1,3 +1,4 @@
+import { themesIn } from "@/lib/art/themes";
 import type { BookType, Project } from "@/lib/schema/project";
 
 /**
@@ -9,7 +10,7 @@ import type { BookType, Project } from "@/lib/schema/project";
  * template is used.
  */
 
-export type GenreId = "puzzle" | "large-print" | "kids" | "wellness" | "faith" | "journal" | "planner" | "log-book" | "mystery";
+export type GenreId = "coloring" | "kids-coloring" | "puzzle" | "large-print" | "kids" | "wellness" | "faith" | "journal" | "planner" | "log-book" | "mystery";
 
 export interface TypeSystem {
   /** Display face for the main title words. */
@@ -42,7 +43,27 @@ export interface GenreProfile {
   clutterOk: number;
 }
 
+const KIDS_TYPE: TypeSystem = { hero: "Lilita One", heroBold: false, heroUpper: false, support: "Fredoka", supportBold: true, supportUpper: false, kicker: "Fredoka", body: "Inter" };
+
 export const GENRES: Record<GenreId, GenreProfile> = {
+  coloring: {
+    id: "coloring",
+    label: "Coloring book for grown-ups",
+    templates: ["in-bloom", "half-colored", "centerpiece", "stickers"],
+    palettes: ["dusk", "plum", "lagoon", "blush", "midnight", "lavender"],
+    type: { hero: "Abril Fatface", heroBold: false, heroUpper: false, support: "Raleway", supportBold: true, supportUpper: true, kicker: "Raleway", body: "Lora" },
+    artStyle: "richly colored botanical and folk-art illustration with crisp outlines",
+    clutterOk: 0.34,
+  },
+  "kids-coloring": {
+    id: "kids-coloring",
+    label: "Kids' coloring and activity book",
+    templates: ["storybook", "half-colored", "stickers", "kids-bold"],
+    palettes: ["lagoon", "berry", "candy", "grape", "sunny", "meadow"],
+    type: KIDS_TYPE,
+    artStyle: "bright, friendly cartoon illustration with rounded shapes and thick outlines",
+    clutterOk: 0.3,
+  },
   puzzle: {
     id: "puzzle",
     label: "Puzzle book",
@@ -64,11 +85,11 @@ export const GENRES: Record<GenreId, GenreProfile> = {
   kids: {
     id: "kids",
     label: "Kids",
-    templates: ["kids-bold", "playful", "rainbow", "color-blocks"],
-    palettes: ["candy", "sky", "sunny", "mint"],
-    type: { hero: "Lilita One", heroBold: false, heroUpper: false, support: "Fredoka", supportBold: true, supportUpper: false, kicker: "Fredoka", body: "Inter" },
+    templates: ["stickers", "storybook", "kids-bold", "playful", "rainbow", "color-blocks"],
+    palettes: ["candy", "lagoon", "sunny", "berry", "sky"],
+    type: KIDS_TYPE,
     artStyle: "bright, friendly cartoon illustration with rounded shapes and thick outlines",
-    clutterOk: 0.2,
+    clutterOk: 0.24,
   },
   wellness: {
     id: "wellness",
@@ -137,14 +158,52 @@ export interface GenreFacts {
   audience: string;
 }
 
+/**
+ * Colors that say what a picture book is about before the title is read: red
+ * for Christmas, green for dinosaurs, purple for space. Best first. Themes not
+ * listed (flowers, mandalas) keep their genre's own colors.
+ */
+const SUBJECT_PALETTES: Record<string, string[]> = {
+  ocean: ["lagoon", "ocean", "sky"],
+  dinosaurs: ["meadow", "harvest", "sunny"],
+  vehicles: ["royal", "holly", "sunny"],
+  space: ["grape", "midnight", "royal"],
+  unicorns: ["berry", "grape", "candy"],
+  food: ["candy", "berry", "sunny"],
+  christmas: ["holly", "forest", "royal"],
+  halloween: ["spooky", "harvest", "midnight"],
+  easter: ["meadow", "candy", "sky"],
+  valentine: ["berry", "holly", "candy"],
+  winter: ["royal", "lagoon", "sky"],
+  autumn: ["harvest", "forest", "plum"],
+  farm: ["holly", "meadow", "sunny"],
+  safari: ["harvest", "sunny", "meadow"],
+  woodland: ["forest", "harvest", "meadow"],
+  cats: ["berry", "grape", "lagoon"],
+  dogs: ["royal", "sunny", "lagoon"],
+  pets: ["lagoon", "sunny", "berry"],
+  birds: ["lagoon", "sky", "meadow"],
+  bugs: ["meadow", "sunny", "grape"],
+  cozy: ["harvest", "plum", "dusk"],
+};
+const PICTURE_GENRES: GenreId[] = ["coloring", "kids-coloring", "kids"];
+
 /** The profile for a book, from its type and what it is about. */
 export function genreOf(f: GenreFacts): GenreProfile {
+  const genre = baseGenre(f);
+  const own = PICTURE_GENRES.includes(genre.id) ? SUBJECT_PALETTES[themesIn(f.topic)[0]?.id ?? ""] : undefined;
+  return own ? { ...genre, palettes: [...new Set([...own, ...genre.palettes])] } : genre;
+}
+
+function baseGenre(f: GenreFacts): GenreProfile {
   const words = `${f.topic} ${f.audience}`;
   const puzzleLike = f.bookType === "puzzle" || f.bookType === "activity";
+  if (f.bookType === "coloring") return KIDS.test(words) ? GENRES["kids-coloring"] : GENRES.coloring;
+  if (f.bookType === "activity" && (KIDS.test(words) || !LARGE_PRINT.test(words))) return GENRES["kids-coloring"];
   if (puzzleLike && LARGE_PRINT.test(words)) return GENRES["large-print"];
   // A mystery keeps its noir look even in large print (the interior grows its type instead); kids get the kids' look.
   if (f.bookType === "mystery") return KIDS.test(words) ? GENRES.kids : GENRES.mystery;
-  if (f.bookType === "activity" || f.bookType === "coloring" || KIDS.test(words)) return GENRES.kids;
+  if (KIDS.test(words)) return GENRES.kids;
   if (puzzleLike) return GENRES.puzzle;
   if (f.bookType === "planner") return GENRES.planner;
   if (f.bookType === "log-book") return GENRES["log-book"];

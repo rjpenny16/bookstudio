@@ -11,7 +11,7 @@ import type { Project } from "@/lib/schema/project";
 
 const now = "2026-11-04T12:00:00Z"; // week of Sunday Nov 1
 const book = (opts: Partial<{ trimId: string; bookType: Project["bookType"]; pages: number }> = {}): Project =>
-  createProject({ name: "Gratitude Journal", bookType: opts.bookType ?? "journal", trimId: opts.trimId ?? "6x9", paper: "white", ink: "black", bleed: false, interior: [{ kind: "lined", count: opts.pages ?? 120, spacingIn: 0.3125, header: false }] });
+  createProject({ name: "The Lakeside Murder", bookType: opts.bookType ?? "mystery", trimId: opts.trimId ?? "6x9", paper: "white", ink: "black", bleed: false, interior: [{ kind: "lined", count: opts.pages ?? 120, spacingIn: 0.3125, header: false }] });
 
 const created = (projectId: string, kind: EditionRef["edition"]["kind"]): EditionRef => ({ projectId, title: projectId, edition: { kind, enabled: true, kdp: { status: "created", createdAt: "2026-11-02T00:00:00Z" } } });
 
@@ -50,6 +50,25 @@ describe("planning a finished book", () => {
     expect(notebook.planned.map((s) => s.kind)).toEqual(["paperback", "hardcover"]);
   });
 
+  it.each(["journal", "planner", "log-book", "puzzle", "activity", "coloring"] as const)("doesn't plan an eBook of a %s readers write in, unless it was turned on", (bookType) => {
+    const p = book({ bookType });
+    const r = planNewBook(p, [], DEFAULT_AUTOPLAN, now);
+    expect(r.skipped).toEqual([{ kind: "ebook", reason: expect.stringMatching(/can't (write|color) in a Kindle eBook/) }]);
+    editionDraft(p, "ebook").enabled = true;
+    const on = planNewBook(p, [], DEFAULT_AUTOPLAN, now);
+    expect(on.planned.map((x) => x.kind)).toContain("ebook");
+    expect(editionOf(on.project, "ebook").listPriceUsd).toBe(EBOOK_START_PRICE.pages);
+  });
+
+  it("gives every format the ISBN KDP asks for", () => {
+    const puzzle = planNewBook(book({ bookType: "puzzle" }), [], DEFAULT_AUTOPLAN, now).project;
+    expect(puzzle.metadata.isbn.kind).toBe("kdp-free");
+    expect(editionOf(puzzle, "hardcover").isbn?.kind).toBe("kdp-free");
+    const journal = planNewBook(book({ bookType: "journal" }), [], DEFAULT_AUTOPLAN, now).project;
+    expect(journal.metadata.isbn.kind).toBe("none");
+    expect(editionOf(journal, "hardcover").isbn?.kind ?? "none").toBe("none");
+  });
+
   it("prices a new hardcover above its printing cost and a new eBook by kind; keeps prices already set", () => {
     const p = book();
     const r = planNewBook(p, [], DEFAULT_AUTOPLAN, now);
@@ -58,7 +77,7 @@ describe("planning a finished book", () => {
     expect(hc.toFixed(2)).toMatch(/\.99$/);
     expect(royaltyUsd(hardcoverSpec(p), 120, hc).royalty).toBeGreaterThan(0);
     expect(hc).toBeGreaterThanOrEqual(p.metadata.listPriceUsd + printCostUsd(hardcoverSpec(p), 120) - printCostUsd(p.spec, 120) - 0.5);
-    expect(editionOf(r.project, "ebook").listPriceUsd).toBe(EBOOK_START_PRICE.pages);
+    expect(editionOf(r.project, "ebook").listPriceUsd).toBe(EBOOK_START_PRICE.story);
     const priced = structuredClone(p);
     editionDraft(priced, "hardcover").listPriceUsd = 24.5;
     expect(editionOf(planNewBook(priced, [], DEFAULT_AUTOPLAN, now).project, "hardcover").listPriceUsd).toBe(24.5);

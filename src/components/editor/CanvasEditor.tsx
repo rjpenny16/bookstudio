@@ -88,6 +88,8 @@ async function toFabric(el: Element, assets: Map<string, Asset>): Promise<Tagged
       break;
     case "line":
       obj = new Line([el.x, el.y, el.x + el.width, el.y + el.height], { ...common, angle: 0, stroke: el.stroke, strokeWidth: Math.max(el.strokeWidth, 0.25), strokeLineCap: el.cap ?? "butt", strokeDashArray: el.dash, padding: 3 });
+      // On a thin line the side handles sit on top of each other, right where you grab it to move it.
+      obj.setControlsVisibility({ mt: false, mb: false, ml: false, mr: false });
       break;
     case "text": {
       const outline = el.strokeColor && el.strokeWidth ? { stroke: el.strokeColor, strokeWidth: el.strokeWidth * 2, paintFirst: "stroke" as const, strokeLineJoin: "round" as const } : {};
@@ -116,11 +118,14 @@ async function toFabric(el: Element, assets: Map<string, Asset>): Promise<Tagged
       else {
         const sx = el.width / (el.viewBoxW || 1);
         const sy = el.height / (el.viewBoxH || 1);
-        const p = new Path(el.d, { fill: el.fill ?? "", stroke: el.stroke ?? "", strokeWidth: el.strokeWidth / ((sx + sy) / 2), strokeLineCap: "round", strokeLineJoin: "round", scaleX: sx, scaleY: sy, objectCaching: false });
-        const minX = p.pathOffset.x - p.width / 2;
-        const minY = p.pathOffset.y - p.height / 2;
-        p.set({ originX: "left", originY: "top", left: el.x + minX * sx - (p.strokeWidth * sx) / 2, top: el.y + minY * sy - (p.strokeWidth * sy) / 2 });
-        content = [p];
+        const layers = el.layers ?? [{ d: el.d, fill: el.fill ?? undefined, stroke: el.stroke ?? undefined, strokeWidth: el.strokeWidth / ((sx + sy) / 2) }];
+        content = layers.map((l) => {
+          const p = new Path(l.d, { fill: l.fill ?? "", stroke: l.stroke ?? "", strokeWidth: l.stroke ? (l.strokeWidth ?? 1) : 0, strokeLineCap: "round", strokeLineJoin: "round", scaleX: sx, scaleY: sy, objectCaching: false });
+          const minX = p.pathOffset.x - p.width / 2;
+          const minY = p.pathOffset.y - p.height / 2;
+          p.set({ originX: "left", originY: "top", left: el.x + minX * sx - (p.strokeWidth * sx) / 2, top: el.y + minY * sy - (p.strokeWidth * sy) / 2 });
+          return p;
+        });
       }
       const g = new Group([frame, ...content], { subTargetCheck: false, interactive: false });
       g.set({ ...common, angle: 0 });

@@ -12,7 +12,7 @@
 
 import type { BookType } from "@/lib/schema/project";
 
-export const CATEGORIES_VERSION = "amazon-books-2026.10";
+export const CATEGORIES_VERSION = "amazon-books-2026.12";
 
 export interface KdpCategory {
   /** Path below "Books", levels separated by " > ". */
@@ -23,6 +23,8 @@ export interface KdpCategory {
   tags: string[];
   /** Children's category: only for books aimed at kids. */
   kids?: boolean;
+  /** Says "for grown-ups": never for books aimed at kids. */
+  adults?: boolean;
 }
 
 const PUZZLE: BookType[] = ["puzzle", "activity", "mystery"];
@@ -46,7 +48,14 @@ export const KDP_CATEGORIES: KdpCategory[] = [
   { path: "Humor & Entertainment > Puzzles & Games > Trivia", bookTypes: PUZZLE, tags: ["trivia", "quiz", "facts"] },
   { path: "Children's Books > Activities, Crafts & Games > Activity Books", bookTypes: [...PUZZLE, "coloring", "journal", "notebook"], tags: ["activity", "activities", "kids", "children", "maze", "word", "puzzle", "puzzles", "workbook"], kids: true },
   { path: "Children's Books > Activities, Crafts & Games > Coloring Books", bookTypes: ["coloring", "activity"], tags: ["coloring", "colouring", "color", "kids"], kids: true },
-  { path: "Crafts, Hobbies & Home > Coloring Books for Grown-Ups", bookTypes: ["coloring"], tags: ["coloring", "colouring", "adult", "mandala", "relaxation"] },
+  { path: "Crafts, Hobbies & Home > Coloring Books for Grown-Ups", bookTypes: ["coloring"], tags: ["coloring", "colouring", "adult", "mandala", "relaxation"], adults: true },
+  // Children's picture and activity books, by what they are about.
+  { path: "Children's Books > Early Learning", bookTypes: ["activity"], tags: ["tracing", "alphabet", "letter", "letters", "number", "numbers", "handwriting", "preschool", "preschoolers", "toddlers", "scissor", "cutting", "abc", "counting"], kids: true },
+  { path: "Children's Books > Animals", bookTypes: ["coloring", "activity"], tags: ["animal", "animals", "cat", "cats", "kittens", "dog", "dogs", "puppies", "farm", "safari", "woodland", "bird", "birds", "pet", "pets", "horse", "horses", "sea", "ocean"], kids: true },
+  { path: "Children's Books > Cars, Trains & Things That Go", bookTypes: ["coloring", "activity"], tags: ["car", "cars", "truck", "trucks", "digger", "diggers", "train", "trains", "vehicle", "vehicles", "tractor", "tractors", "planes"], kids: true },
+  { path: "Children's Books > Holidays & Celebrations", bookTypes: ["coloring", "activity"], tags: ["christmas", "halloween", "easter", "valentine", "valentines", "thanksgiving", "birthday", "holiday", "winter"], kids: true },
+  { path: "Children's Books > Fairy Tales, Folk Tales & Myths", bookTypes: ["coloring", "activity"], tags: ["unicorn", "unicorns", "fairy", "fairies", "dragon", "dragons", "princess", "mermaid", "mermaids", "castle"], kids: true },
+  { path: "Children's Books > Science, Nature & How It Works", bookTypes: ["coloring", "activity"], tags: ["space", "planets", "rocket", "rockets", "astronaut", "dinosaur", "dinosaurs", "bug", "bugs", "insects", "nature"], kids: true },
 
   // Journals & self-help
   { path: "Self-Help > Journal Writing", bookTypes: JOURNAL, tags: ["journal", "journaling", "prompts", "prompt", "writing", "diary", "reflection", "notebook"] },
@@ -124,12 +133,13 @@ const isKids = (audience: string) => /\b(kid|kids|child|children|boys|girls|todd
 
 /**
  * Rank the known categories for a book. Book type has to fit; topic and
- * audience words decide the order. Children's categories only for kids' books.
+ * audience words decide the order. Children's categories only for kids' books,
+ * and grown-ups' ones never.
  */
 export function suggestCategories(book: { bookType: BookType; topic: string; audience: string }, limit = 8): string[] {
   const kids = isKids(book.audience) || isKids(book.topic);
   const terms = new Set([...words(book.topic), ...words(book.audience)]);
-  const scored = KDP_CATEGORIES.filter((c) => c.bookTypes.includes(book.bookType) && (!c.kids || kids)).map((c, i) => {
+  const scored = KDP_CATEGORIES.filter((c) => c.bookTypes.includes(book.bookType) && (kids ? !c.adults : !c.kids)).map((c, i) => {
     let score = 0;
     for (const t of c.tags) if (terms.has(t)) score += 3;
     for (const w of words(c.path)) if (terms.has(w)) score += 1;

@@ -12,7 +12,10 @@ import { newId } from "@/lib/util/ids";
 import { PageThumb } from "@/components/workspace/PageThumb";
 import { QuotaStrip } from "@/components/QuotaStrip";
 import { refsFromSummaries } from "@/lib/kdp/quota";
-import { CostEstimate, emptySetup, EXAMPLES, SetupForm, setupToParams, type SetupState } from "@/components/autopilot/SetupForm";
+import { BookPicker } from "@/components/home/BookPicker";
+import { Seasons } from "@/components/home/Seasons";
+import { topicFor, type CatalogEntry, type Idea } from "@/lib/agent/catalog";
+import { CostEstimate, emptySetup, SetupForm, setupToParams, type SetupState } from "@/components/autopilot/SetupForm";
 import { aiStatus, type AiStatus } from "@/lib/ai/client";
 import { imageStatus, type ImageStatus } from "@/lib/cover/artClient";
 
@@ -50,6 +53,8 @@ export default function Dashboard() {
   const [setup, setSetup] = useState<SetupState>(emptySetup);
   const [status, setStatus] = useState<AiStatus | null>(null);
   const [images, setImages] = useState<ImageStatus | null>(null);
+  const [kind, setKind] = useState<CatalogEntry | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortId>("recent");
 
@@ -84,6 +89,16 @@ export default function Dashboard() {
     refresh();
   };
 
+  /** An idea fills the form; the kind of book and page size follow from its words. */
+  const applyIdea = (idea: Idea) => setSetup((s) => ({ ...s, topic: idea.topic, audience: idea.audience, bookType: undefined, trimId: undefined }));
+  const choose = (e: CatalogEntry | null) => {
+    setKind(e);
+    setSetup((s) => ({ ...s, topic: "", audience: "", bookType: undefined, trimId: undefined }));
+    if (e) formRef.current?.scrollIntoView({ block: "start" });
+  };
+  /** What will be built: the topic says which kind of book it is, even when only a subject was typed. */
+  const ready: SetupState = { ...setup, topic: topicFor(kind ?? undefined, setup.topic), audience: setup.audience.trim() || (setup.topic.trim() && kind ? kind.audience : setup.audience) };
+
   const q = query.trim().toLowerCase();
   const shown = (projects ?? [])
     .filter((p) => !q || `${p.title} ${p.name} ${typeLabel(p.bookType)}`.toLowerCase().includes(q))
@@ -93,47 +108,55 @@ export default function Dashboard() {
     <div className="page">
       <div className="page-head">
         <div>
-          <h1>Your books</h1>
-          <p>Research a niche, generate an interior and cover, write the listing, pass KDP preflight and download a ready-to-upload package.</p>
+          <h1>Make a book</h1>
+          <p>Pick a kind and an idea. You get a finished draft with pages, cover and listing, checked against KDP&apos;s rules, and then every answer for the upload form. Nothing is published until you do it.</p>
         </div>
+        {!!projects?.length && (
+          <a className="btn" href="#your-books">
+            Your books ({projects.length})
+          </a>
+        )}
       </div>
       <form
+        ref={formRef}
         className="card stack quick-start"
-        aria-labelledby="quick-start"
+        aria-label="Make a book"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!setup.topic.trim()) return;
-          const q = setupToParams(setup);
+          if (!ready.topic) return;
+          const q = setupToParams(ready);
           q.set("go", "1");
           router.push(`/autopilot?${q}`);
         }}
       >
-        <div>
-          <h2 id="quick-start" style={{ margin: 0 }}>
-            Make a book
-          </h2>
-          <p className="muted" style={{ margin: "4px 0 0", fontSize: 13 }}>
-            Name the niche and the reader. Autopilot plans the sections, writes the content, designs the cover and listing, checks everything against KDP&apos;s rules, and stops for your review. It never publishes for you.
-          </p>
-        </div>
-        <SetupForm value={setup} onChange={setSetup} images={images} />
-        <div className="chip-list" aria-label="Examples">
-          {EXAMPLES.map((ex) => (
-            <button type="button" key={ex.topic} className="chip" onClick={() => setSetup((s) => ({ ...s, topic: ex.topic, audience: ex.audience, bookType: undefined, trimId: undefined }))}>
-              {ex.topic}
+        <BookPicker chosen={kind} onChoose={choose} topic={setup.topic} onIdea={applyIdea} />
+        <div className="quick-start-form stack">
+          {!kind && (
+            <h2 id="quick-start" style={{ margin: 0 }}>
+              Or describe your own
+            </h2>
+          )}
+          <SetupForm value={setup} onChange={setSetup} images={images} kind={kind ?? undefined} />
+          <CostEstimate setup={ready} status={status} images={images} />
+          <div className="row">
+            <button className="btn btn-primary" type="submit" disabled={!ready.topic}>
+              Create my book
             </button>
-          ))}
-        </div>
-        <CostEstimate setup={setup} status={status} images={images} />
-        <div className="row">
-          <button className="btn btn-primary" type="submit" disabled={!setup.topic.trim()}>
-            Create my book
-          </button>
-          <span className="muted" style={{ fontSize: 13 }}>
-            {status ? `${status.provider === "offline" ? "Offline templates" : status.model}${images?.configured ? ` · cover art by ${images.model}` : ""}` : ""}
-          </span>
+            <span className="muted" style={{ fontSize: 13 }}>
+              {status ? `${status.provider === "offline" ? "Offline templates" : status.model}${images?.configured ? ` · cover art by ${images.model}` : ""}` : ""}
+            </span>
+          </div>
         </div>
       </form>
+      {projects !== null && (
+        <Seasons
+          onIdea={(i) => {
+            setKind(null);
+            applyIdea(i);
+            document.querySelector(".quick-start-form")?.scrollIntoView({ block: "center" });
+          }}
+        />
+      )}
       <div className="hero-actions">
         <Link href="/new" className="action-card">
           <span className="kicker">Blank project</span>
@@ -149,9 +172,9 @@ export default function Dashboard() {
       </div>
       {error && <div className="notice notice-fail" style={{ marginBottom: 16 }}>{error}</div>}
       {!!projects?.length && <QuotaStrip refs={refsFromSummaries(projects)} />}
-      <div className="row-between projects-head">
+      <div className="row-between projects-head" id="your-books">
         <h2 style={{ margin: 0 }}>
-          Projects{projects?.length ? <span className="muted" style={{ fontWeight: 500 }}> · {projects.length}</span> : null}
+          Your books{projects?.length ? <span className="muted" style={{ fontWeight: 500 }}> · {projects.length}</span> : null}
         </h2>
         {projects && projects.length > 1 && (
           <div className="row">
@@ -168,7 +191,7 @@ export default function Dashboard() {
         <p className="muted">Loading…</p>
       ) : projects.length === 0 ? (
         <div className="empty">
-          <p>No books yet. Describe one above, or start from a KDP preset.</p>
+          <p>No books yet. Pick a kind above to make your first one.</p>
         </div>
       ) : shown.length === 0 ? (
         <div className="empty">

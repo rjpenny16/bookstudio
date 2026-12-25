@@ -21,7 +21,7 @@ const shared = (g.__bookstudioInbox ??= { queue: Promise.resolve(), listeners: n
 
 async function read(): Promise<InboxState> {
   try {
-    const s = JSON.parse(await readFile(inboxFile(), "utf8")) as InboxState;
+    const s = JSON.parse(await readFile(/*turbopackIgnore: true*/ inboxFile(), "utf8")) as InboxState;
     return Array.isArray(s.items) ? s : emptyState();
   } catch {
     return emptyState();

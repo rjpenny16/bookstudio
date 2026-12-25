@@ -1,4 +1,5 @@
 import { produce } from "immer";
+import { isActivity } from "@/lib/generators/activities";
 import { estimatePageCount, generatePages, type GeneratorConfig } from "@/lib/generators/pages";
 import { randomSeed } from "@/lib/generators/rng";
 import { styleOf } from "@/lib/generators/style";
@@ -18,7 +19,7 @@ import { caseFile, chapterRequest, mysterySizing, type MysteryAsk, type MysteryP
  */
 
 const PUZZLE_KINDS = new Set(["sudoku", "word-search", "number-search", "maze", "word-scramble", "cryptogram", "crossword"]);
-const isPuzzle = (cfg: GeneratorConfig) => PUZZLE_KINDS.has(cfg.kind);
+const isPuzzle = (cfg: GeneratorConfig) => PUZZLE_KINDS.has(cfg.kind) || isActivity(cfg);
 
 /** Sections worth a Regenerate box: body sections with written content or puzzles (not answer keys). */
 export function canRegenerate(section: InteriorSection): boolean {
@@ -59,11 +60,13 @@ export function shiftDifficulty(cfg: GeneratorConfig, feedback: string): Generat
   return { ...cfg, difficulty: levels[i] } as GeneratorConfig;
 }
 
-/** Answer-key sections generated from the same puzzles as `sec`. */
+const startOf = (c: GeneratorConfig) => ("startNumber" in c ? (c.startNumber ?? 1) : 1);
+
+/** Answer-key sections generated from the same puzzles as `sec`. Sections that share a run of pictures share a seed, so the numbering tells them apart. */
 function answerSections(project: Project, sec: InteriorSection): InteriorSection[] {
   const c = sec.config;
   if (!("seed" in c)) return [];
-  return project.interior.sections.filter((s) => s.id !== sec.id && s.config.kind === c.kind && "seed" in s.config && s.config.seed === c.seed && s.config.part === "solutions");
+  return project.interior.sections.filter((s) => s.id !== sec.id && s.config.kind === c.kind && "seed" in s.config && s.config.seed === c.seed && startOf(s.config) === startOf(c) && "part" in s.config && s.config.part === "solutions");
 }
 
 /** Replace the pages of the given sections, keeping everything else, and move contents entries after a section that changed length. */
@@ -114,7 +117,7 @@ export async function regenerateSection(project: Project, sectionId: string, fee
     cfg = r.config;
     summary = r.written ? `Rewrote ${r.written} of ${contentCount(cfg)} item(s)${r.kept ? `; kept ${r.kept} earlier one(s) to fill the section` : ""}.` : `No usable new content came back, so the section kept its items${isPuzzle(cfg) ? " (in new puzzle layouts)" : ""}.`;
   } else {
-    summary = `New ${estimatePageCount(cfg) ? "puzzles" : "pages"} generated.`;
+    summary = `New ${cfg.kind === "coloring-pages" ? "drawings" : isActivity(cfg) ? "activities" : estimatePageCount(cfg) ? "puzzles" : "pages"} generated.`;
   }
 
   const configs = new Map<string, GeneratorConfig>([[sec.id, cfg]]);

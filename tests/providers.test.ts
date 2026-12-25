@@ -6,14 +6,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // The provider module is server-only; vitest runs it in plain Node.
 vi.mock("server-only", () => ({}));
 
-const parse = vi.fn();
+const create = vi.fn();
+/** A finished reply whose text is this JSON. */
+const reply = (json: unknown) => ({ stop_reason: "end_turn", content: [{ type: "thinking", thinking: "" }, { type: "text", text: JSON.stringify(json) }] });
 vi.mock("@anthropic-ai/sdk", () => {
   class APIError extends Error {}
   class Anthropic {
     static APIError = APIError;
     static AuthenticationError = class extends APIError {};
     static RateLimitError = class extends APIError {};
-    beta = { messages: { parse } };
+    beta = { messages: { create } };
   }
   return { default: Anthropic };
 });
@@ -31,15 +33,15 @@ describe("vision tasks", () => {
   beforeEach(() => {
     vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
     vi.stubEnv("AI_PROVIDER", "");
-    parse.mockReset();
+    create.mockReset();
   });
   afterEach(() => vi.unstubAllEnvs());
 
   it("sends each image after its label, then the prompt", async () => {
-    parse.mockResolvedValue({ stop_reason: "end_turn", parsed_output: review });
+    create.mockResolvedValue(reply(review));
     const res = await runTask("visual-review", input, images);
     expect(res.output).toEqual(review);
-    const req = parse.mock.calls[0][0];
+    const req = create.mock.calls[0][0];
     expect(req.output_config.effort).toBe("high");
     const content = req.messages[0].content;
     expect(content.map((b: { type: string }) => b.type)).toEqual(["text", "image", "text", "image", "text"]);
@@ -51,13 +53,42 @@ describe("vision tasks", () => {
 
   it("refuses a vision task without images and ignores images on text tasks", async () => {
     await expect(runTask("visual-review", input, [])).rejects.toThrow(/needs at least one image/);
-    parse.mockResolvedValue({ stop_reason: "end_turn", parsed_output: { phrases: ["Practice makes perfect."] } });
+    create.mockResolvedValue(reply({ phrases: ["Practice makes perfect."] }));
     await runTask("phrases", { topic: "t", audience: "a", count: 1, maxLength: 90, style: "saying" }, images);
-    expect(typeof parse.mock.calls[0][0].messages[0].content).toBe("string");
+    expect(typeof create.mock.calls[0][0].messages[0].content).toBe("string");
   });
 
   it("rejects malformed images", async () => {
     await expect(runTask("visual-review", input, [{ label: "x", mediaType: "image/gif", data: "A" }])).rejects.toThrow(/Invalid images/);
+  });
+});
+
+describe("replies from the Anthropic API", () => {
+  const ask = () => runTask("phrases", { topic: "t", audience: "a", count: 1, maxLength: 90, style: "saying" });
+  beforeEach(() => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
+    vi.stubEnv("AI_PROVIDER", "");
+    create.mockReset();
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("tries once more when a reply never fit the schema", async () => {
+    create.mockResolvedValueOnce({ stop_reason: "schema_enforcement_failed", content: [{ type: "text", text: '{"phr' }] }).mockResolvedValueOnce(reply({ phrases: ["Second time lucky."] }));
+    expect((await ask()).output).toEqual({ phrases: ["Second time lucky."] });
+    expect(create).toHaveBeenCalledTimes(2);
+    create.mockReset();
+    create.mockResolvedValue({ stop_reason: "schema_enforcement_failed", content: [] });
+    await expect(ask()).rejects.toThrow(/did not match the schema/);
+    expect(create).toHaveBeenCalledTimes(2);
+  });
+
+  it("says why a reply stopped short instead of complaining about its JSON", async () => {
+    create.mockResolvedValue({ stop_reason: "max_tokens", content: [{ type: "text", text: '{"phrases":["Cut o' }] });
+    await expect(ask()).rejects.toThrow(/ran out of output tokens/);
+    create.mockResolvedValue({ stop_reason: "refusal", stop_details: { type: "refusal", category: "bio" }, content: [{ type: "text", text: "I can't" }] });
+    await expect(ask()).rejects.toThrow(/declined this request \(bio\)/);
+    create.mockResolvedValue({ stop_reason: "end_turn", content: [{ type: "text", text: "not json" }] });
+    await expect(ask()).rejects.toThrow(/did not match the schema/);
   });
 });
 
@@ -99,7 +130,7 @@ if [[ -n "$FAKE_REPLIES" ]]; then IFS='|' read -ra r <<< "$FAKE_REPLIES"; printf
     vi.stubEnv("FAKE_LEGACY", "");
     writeFileSync(path.join(bin, "calls"), "0");
     resetCodexLegacy();
-    parse.mockReset();
+    create.mockReset();
   });
   afterEach(() => vi.unstubAllEnvs());
 
@@ -115,7 +146,7 @@ if [[ -n "$FAKE_REPLIES" ]]; then IFS='|' read -ra r <<< "$FAKE_REPLIES"; printf
     expect(res.output).toEqual({ phrases: ["Bloom where you are planted."] });
     expect(res.meta).toMatchObject({ provider: "codex", model: "chatgpt", task: "phrases" });
     expect(res.meta.ms).toBeGreaterThanOrEqual(0);
-    expect(parse).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
     const args = read("args.txt").trim().split("\n");
     expect(args.slice(0, 5)).toEqual(["exec", "--skip-git-repo-check", "--sandbox", "read-only", "--color"]);
     expect(args).toContain('model_reasoning_effort="medium"');

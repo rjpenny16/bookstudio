@@ -1,13 +1,16 @@
 import { routeOffline } from "@/lib/agent/chat";
+import { coloringStyleFor, isForKids } from "@/lib/agent/pictures";
 import { recipeBlueprint } from "@/lib/agent/recipes";
 import { genreOf } from "@/lib/cover/genres";
 import { splitTitle } from "@/lib/cover/lockup";
 import { restyleOffline } from "@/lib/cover/restyle";
+import { readingAgeFor } from "@/lib/kdp/readingAge";
 import { nearDuplicate, openerKey } from "@/lib/quality/content";
 import { AFFIRMATION_BANK, PROMPT_GROUPS, SAYING_BANK, THEME_BANK } from "./offlineBanks";
 import { CLUE_BANK } from "./offlineClues";
 import { mysteryByTitle, offlineMystery } from "./offlineMysteries";
 import { AFFIRMATION_TOPICS, PROMPT_TOPICS, type Orientation } from "./offlineTopics";
+import { topicWordLists } from "./offlineWords";
 import type { TaskInput, TaskName, TaskOutput } from "./tasks";
 
 /**
@@ -21,7 +24,8 @@ const titleCase = (s: string) => s.replace(/\w\S*/g, (w, i: number) => (i > 0 &&
 
 const NOUNS: Record<string, { noun: string; present: RegExp }> = {
   puzzle: { noun: "Puzzle Book", present: /puzzle|sudoku|search|maze|crossword|cryptogram|scramble|word find|brain games|logic/i },
-  activity: { noun: "Activity Book", present: /activit|workbook|puzzle|maze|colou?ring/i },
+  activity: { noun: "Activity Book", present: /activit|workbook|puzzle|maze|colou?r|trac(e|ing)|dot|i[- ]spy|spot|draw|scissor/i },
+  coloring: { noun: "Coloring Book", present: /colou?r/i },
   journal: { noun: "Journal", present: /journal|diary|notebook/i },
   planner: { noun: "Planner", present: /planner|organi[sz]er|agenda|calendar/i },
   "log-book": { noun: "Log Book", present: /\blog\b|logbook|log book|tracker|record book/i },
@@ -50,7 +54,17 @@ export function offlineSubtitle(bookType: string, topic: string, audience: strin
   switch (bookType) {
     case "puzzle":
       return large ? `Easy-to-Read Large Print Puzzles with Solutions for ${who}` : `Fun, Brain-Boosting Puzzles with Solutions for ${who}`;
+    case "coloring": {
+      if (/colou?r[- ]by[- ]/i.test(topic)) return `Follow the Color Key and Watch Each Picture Appear, for ${who}`;
+      if (isForKids(`${audience} ${topic}`)) return `Big, Easy Pictures to Color for ${who}`;
+      return coloringStyleFor(`${topic} ${audience}`) === "bold" ? `Bold and Easy Designs to Color for ${who}` : `Relaxing, Detailed Designs to Color for ${who}`;
+    }
     case "activity":
+      if (/trac(e|ing)|handwriting|alphabet|\babc\b/i.test(topic)) return `Pen Control and First Handwriting Practice for ${who}`;
+      if (/scissor|cutting/i.test(topic)) return `Cutting Practice with Fun Pictures for ${who}`;
+      if (/draw/i.test(topic)) return `Easy, Step-by-Step Drawing Lessons for ${who}`;
+      if (/dots?\b/i.test(topic)) return `Connect the Dots, Then Color the Picture, for ${who}`;
+      if (/i[- ]spy|look and find/i.test(topic)) return `A Fun Finding and Counting Game for ${who}`;
       return `Fun Activities and Puzzles for ${who}`;
     case "journal":
       return /gratitude|thankful|grateful/i.test(topic) ? `A Simple Daily Gratitude Practice for ${who}` : `Guided Prompts to Reflect and Grow, for ${who}`;
@@ -68,25 +82,28 @@ export function offlineSubtitle(bookType: string, topic: string, audience: strin
 /** Back-cover copy in the length the cover is designed for: a hook, what's inside, who it's for. */
 function offlineBlurb(i: { title: string; bookType: string; audience: string; pageCount: number; trim: string }): string {
   const who = audienceHead(i.audience).toLowerCase();
+  const kids = isForKids(`${i.audience} ${i.title}`);
   const hook: Record<string, string> = {
+    coloring: kids ? `Grab the crayons! ${i.title} is full of friendly pictures that are ready for every color in the box.` : `Slow down, pick up a pencil and let your mind wander with ${i.title}.`,
     puzzle: `Settle in with ${i.title}, a satisfying mix of puzzles that keeps your mind sharp one page at a time.`,
-    activity: `${i.title} is packed with screen-free fun that keeps young minds busy and proud of every finished page.`,
-    journal: `${i.title} gives you a few quiet minutes a day to slow down, notice what matters and write it down.`,
-    planner: `${i.title} turns busy weeks into clear plans, with room for every task, goal and note.`,
-    "log-book": `${i.title} keeps every record in one tidy place, ready whenever you are.`,
+    activity: `Grab a pencil and put the screens away! ${i.title} is packed with fun that keeps young minds busy and proud of every finished page.`,
+    journal: `Take a few quiet minutes for yourself. ${i.title} helps you slow down, notice what matters and write it down.`,
+    planner: `Turn busy weeks into clear plans. ${i.title} has room for every task, goal and note.`,
+    "log-book": `Keep every record in one tidy place. ${i.title} is ready whenever you are.`,
     mystery: `Someone at the dinner table is a murderer, and only you can prove who in ${i.title}.`,
   };
   return [
-    hook[i.bookType] ?? `${i.title} is a simple, well-made notebook for everyday use.`,
+    hook[i.bookType] ?? `For notes, lists and big ideas. ${i.title} is a simple, well-made notebook for everyday use.`,
     ({
+      coloring: `Every drawing is different, and each one is printed on its own sheet with a blank back, so colors don't spoil the next picture and finished pages are easy to take out and ${kids ? "hang on the fridge" : "frame"}.`,
       puzzle: "The puzzles build gently from easy to hard, and every one has its solution at the back.",
-      activity: "Every page is a new challenge, with answers at the back for a quick check.",
+      activity: /scissor|cutting/i.test(i.title) ? "Every page is something new to do, and all you need is a pair of children's scissors and a few crayons." : "Every page is something new to do, and all you need is a pencil and a few crayons.",
       journal: "Each page gives you a gentle prompt and room to write, with no pressure to fill it perfectly.",
       planner: "Each spread gives you space for priorities, appointments and notes, so nothing slips through.",
-      "log-book": "Each page has clear columns to fill in, so entries stay neat and easy to look back on.",
+      "log-book": "Each page has clear columns to fill in, so entries stay neat and easy to look back on. There is nothing to set up or charge: open it, fill in the next line and get back to what you were doing.",
       mystery: "Read each chapter, solve the word searches, crosswords, scrambles and codes that follow it, and collect the clues that crack the case, with every answer and the full solution at the back.",
     } as Record<string, string>)[i.bookType] ?? "",
-    `Made for ${who}, with clear, uncluttered pages that are easy on the eyes.`,
+    i.bookType === "coloring" ? (kids ? `Made for ${who}, with thick lines and big spaces that suit small hands.` : `Made for ${who}, with crisp lines and designs that suit pencils, gel pens and markers.`) : `Made for ${who}, with clear, uncluttered pages that are easy on the eyes.`,
     `${i.pageCount} pages in a ${i.trim} paperback that makes a thoughtful gift.`,
   ]
     .filter(Boolean)
@@ -234,6 +251,45 @@ function offlineTitles(i: TaskInput<"title-ideas">): TaskOutput<"title-ideas"> {
   return { ideas: [...new Set(clean)].map((title) => ({ title, subtitle, hero: splitTitle(title).hero, why: known ? "Taken from the case's own places and motifs." : "Built from the topic." })), pick: 1 };
 }
 
+/** What the book is about without the words for what kind of book it is: "Word search puzzles about national parks" becomes "national parks word search". */
+function subjectWords(topic: string): string {
+  const t = topic.replace(/\bfor .*$/i, " ").replace(/^(.*?)\s+(?:about|of|on)\s+(.*)$/i, "$2 $1");
+  return t.replace(/\b(colou?ring|activity|activities|puzzles?|books?|workbooks?|notebooks?|journals?|planners?|log|undated|daily|guided)\b/gi, " ").replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+/**
+ * Seven search phrases per kind of book: who buys it, why, and what it's used
+ * with. They say only what is true of every book of the kind, and leave out
+ * the words a title already carries.
+ */
+function offlineKeywords(bookType: string, topic: string, audience: string): string[] {
+  const kids = isForKids(`${audience} ${topic}`);
+  const large = /large[- ]print|senior|low vision/i.test(`${topic} ${audience}`);
+  const what = subjectWords(topic);
+  // "ocean animals" are loved by "ocean animal lovers".
+  const one = what.replace(/([^s])s$/, "$1");
+  const about = what ? [`${what} gifts for ${kids ? "boys and girls" : "women and men"}`, ...(["coloring", "activity", "puzzle"].includes(bookType) ? [`${one} lovers birthday present`] : [])] : [];
+  const ages = readingAgeFor(`${audience} ${topic}`);
+  // The school years the ages on the cover reach, and no others.
+  const school = !ages ? "" : [ages.min <= 4 && "preschool", ages.min <= 5 && ages.max >= 5 && "kindergarten", ages.min <= 7 && ages.max >= 6 && "first grade", ages.min <= 8 && ages.max >= 7 && "second grade", ages.max >= 9 && "elementary"].filter(Boolean).slice(0, 3).join(" ");
+  const learners = school ? `${school} learning` : "fun learning at home and school";
+  const phrases: Record<string, string[]> = {
+    coloring: kids
+      ? ["big easy pictures with thick lines", `${school} crayon fun`.trim(), "rainy day and travel quiet time", "stocking stuffer from grandma and grandpa", "creative art gift for children"]
+      : ["stress relief and relaxation", "mindful hobby for teens and seniors", "single sided designs for markers and pencils", "calming creative evening gift for mom", "patterns for gel pens"],
+    activity: ["brain games for smart boys and girls", learners, "rainy day and travel quiet time", "fine motor and thinking skills practice", "stocking stuffer from grandma and grandpa"],
+    puzzle: kids
+      ? ["brain games for smart boys and girls", "travel and rainy day quiet time", learners, "stocking stuffer from grandma and grandpa", "classroom reward and party favor"]
+      : [large ? "easy on the eyes brain games for older adults" : "brain games to keep your mind sharp", "relaxing hobby gift for mom and dad", "travel and vacation pastime with answers", "retirement or get well gift for grandparents", "coffee break logic and memory challenge"],
+    journal: ["self care and mindfulness for beginners", "prompts for reflection and personal growth", "morning and evening routine diary", "notebook to write in for women and men", "thoughtful gift for a friend or sister", "stress relief writing habit"],
+    planner: ["organizer with to do lists and goals", "agenda for work and home", "time management and productivity", "schedule notebook with room for notes", "back to school or new job gift", "simple layout to stay on track"],
+    "log-book": ["record keeping notebook with prompts", "tracker for dates details and notes", "organized diary for beginners and experts", "simple tracking sheets to fill in", "practical gift for dad or grandpa", "large space to write"],
+    notebook: ["composition book for school and work", "diary to write in for women and men", "note taking and ideas", "simple gift for coworkers and students", "softcover pages for home and office", "back to school supplies"],
+    mystery: ["whodunit detective game with clues", "logic and word puzzles with solutions", "cozy crime fiction fan gift", "solve the case at home", "book club or date night idea", "gift for true crime lovers"],
+  };
+  return [...about, ...(phrases[bookType] ?? phrases.notebook)].filter((k) => k.length <= 50);
+}
+
 function hash(s: string): number {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
@@ -253,11 +309,12 @@ export function offlineTask<T extends TaskName>(task: T, input: TaskInput<T>): T
         type === "planner" ? "daily-planner" :
         type === "log-book" ? "log" :
         type === "activity" ? "maze" :
+        type === "coloring" ? (/colou?r[- ]by[- ]/i.test(i.topic) ? "color-by-number" : "coloring-pages") :
         type === "mystery" ? "word-search" :
         /gratitude|thank/i.test(i.topic) ? "gratitude" :
         type === "journal" ? "journal-prompts" :
         /dot|bullet/i.test(i.topic) ? "dot-grid" : "lined";
-      const noun = type === "puzzle" ? "Puzzle Book" : type === "planner" ? "Planner" : type === "log-book" ? "Log Book" : type === "journal" ? "Journal" : type === "activity" ? "Activity Book" : type === "mystery" ? "Murder Mystery" : "Notebook";
+      const noun = type === "puzzle" ? "Puzzle Book" : type === "planner" ? "Planner" : type === "log-book" ? "Log Book" : type === "journal" ? "Journal" : type === "activity" ? "Activity Book" : type === "coloring" ? "Coloring Book" : type === "mystery" ? "Murder Mystery" : "Notebook";
       const audience = i.audience.trim() || "adults";
       const out: TaskOutput<"brief"> = {
         angle: `A practical ${noun.toLowerCase()} about ${topic.toLowerCase()} for ${audience}.`,
@@ -265,11 +322,11 @@ export function offlineTask<T extends TaskName>(task: T, input: TaskInput<T>): T
         titleIdeas: [title, `The ${title}`, `My ${title}`, `${topic}: A ${noun} for ${audienceHead(audience)}`, `Simply ${topic}`],
         titleHero: splitTitle(title).hero,
         subtitle: offlineSubtitle(type, i.topic, audience),
-        keywordIdeas: [`${i.topic} ${noun}`.toLowerCase(), `${i.topic} gift for ${audience}`.toLowerCase(), `${noun} for ${audience}`.toLowerCase(), `${i.topic} book`.toLowerCase(), `${i.topic} workbook`.toLowerCase()],
+        keywordIdeas: offlineKeywords(type, i.topic, audience).slice(0, 5),
         interiorPlan: `${generator.replace("-", " ")} pages with a title page.`,
         generator,
         // The built-in mysteries fill about 50 pages; a little room is left for notes.
-        pageTarget: type === "mystery" ? 56 : 120,
+        pageTarget: { mystery: 56, coloring: 90, activity: 100 }[type as string] ?? 120,
         difficulty: "medium",
         coverDirection: "Clean, high-contrast title readable as a thumbnail.",
         coverTemplate: genre.templates[0] as TaskOutput<"brief">["coverTemplate"],
@@ -295,14 +352,15 @@ export function offlineTask<T extends TaskName>(task: T, input: TaskInput<T>): T
         title,
         subtitle: offlineSubtitle(i.bookType, i.topic, i.audience),
         description: [
-          `Made for ${i.audience || "everyday use"}, this ${i.bookType.replace("-", " ")} keeps everything in one place, ready whenever you are.`,
-          `Inside you will find:\n${[...i.interiorSummary.split(/;\s*/).filter(Boolean), `${i.pageCount} pages in a ${i.trim} paperback`, "Clean, uncluttered layout that is easy on the eyes"].map((l) => `• ${l}`).join("\n")}`,
+          offlineBlurb({ title, bookType: i.bookType, audience: i.audience || "everyday use", pageCount: i.pageCount, trim: i.trim }).split(/(?<=[.!?]) (?=[A-Z])/).slice(0, -1).join(" "),
+          `Inside you will find:\n${[...i.interiorSummary.split(/;\s*/).filter(Boolean), `${i.pageCount} pages in a ${i.trim} paperback`, i.bookType === "coloring" ? "Single-sided pages with a color test page at the back" : "Clean, uncluttered layout that is easy on the eyes"].map((l) => `• ${l}`).join("\n")}`,
           i.angle || "A thoughtful gift for home, school or travel.",
         ].join("\n\n"),
-        keywords: [...i.keywordIdeas, `${i.topic} gift`, `${i.topic} for ${i.audience}`, `${i.bookType} for ${i.audience}`].map((k) => k.toLowerCase().slice(0, 50)).filter((k, n, a) => k.trim() && a.indexOf(k) === n).slice(0, 7),
+        keywords: [...offlineKeywords(i.bookType, i.topic, i.audience), ...i.keywordIdeas, `${i.topic} gift`, `${i.topic} for ${i.audience}`, `${i.bookType} for ${i.audience}`].map((k) => k.toLowerCase().slice(0, 50)).filter((k, n, a) => k.trim() && a.indexOf(k) === n).slice(0, 7),
         categories: (i.categoryOptions ?? []).slice(0, 3),
         backCoverBlurb: offlineBlurb({ title, bookType: i.bookType, audience: i.audience, pageCount: i.pageCount, trim: i.trim }),
-        suggestedPriceUsd: i.pageCount > 150 ? 9.99 : 7.99,
+        // From $9.99 KDP pays 60% instead of 50%, which more than doubles what a book this size earns a copy. Few buyers pay that for a plain notebook.
+        suggestedPriceUsd: i.bookType === "notebook" ? 7.99 : 9.99,
       };
       return out as TaskOutput<T>;
     }
@@ -316,20 +374,29 @@ export function offlineTask<T extends TaskName>(task: T, input: TaskInput<T>): T
       const names = Object.keys(THEME_BANK);
       const match = names.find((n) => i.topic.toLowerCase().includes(n.toLowerCase().replace(/s$/, "")));
       const start = match ? names.indexOf(match) : hash(i.topic) % names.length;
+      const general = names.map((_, k) => names[(start + k) % names.length]).map((title) => ({ title, words: THEME_BANK[title] }));
       const avoid = new Set((i.avoid ?? []).map((t) => t.trim().toLowerCase()));
-      // Later rounds through the themes take a different window of each theme's words,
+      // Later rounds through the lists take a different window of each one's words,
       // stepping by more than half a list so no two puzzles share most of their words.
-      const step = Math.floor(i.wordsPerPuzzle / 2) + 1;
+      const least = Math.floor(i.wordsPerPuzzle / 2) + 1;
       const puzzles: { title: string; words: string[] }[] = [];
-      for (let k = 0; puzzles.length < i.count && k < names.length * 6; k++) {
-        const name = names[(start + k) % names.length];
-        const round = Math.floor(k / names.length);
-        const words = THEME_BANK[name].filter((w) => w.length <= i.maxLength);
-        if (round >= Math.floor(words.length / step)) continue;
-        const title = round ? `${name} ${round + 1}` : name;
-        if (avoid.has(title.toLowerCase())) continue;
-        const offset = round * step;
-        puzzles.push({ title, words: Array.from({ length: Math.min(i.wordsPerPuzzle, words.length) }, (_, n) => words[(offset + n) % words.length]) });
+      // The book's own subject first, for as many rounds as its lists last, then the general lists.
+      const own = topicWordLists(i.topic);
+      for (const lists of [own, general]) {
+        for (let k = 0; puzzles.length < i.count && k < lists.length * 6; k++) {
+          const list = lists[k % lists.length];
+          const round = Math.floor(k / lists.length);
+          const words = list.words.filter((w) => w.length <= i.maxLength);
+          // The subject's lists spread their windows as far apart as the words allow; the general ones wrap round for more puzzles.
+          const spare = words.length - i.wordsPerPuzzle;
+          const rounds = lists === own ? Math.max(1, Math.floor(spare / least) + 1) : Math.floor(words.length / least);
+          if (round >= rounds) continue;
+          const step = lists === own && rounds > 1 ? spare / (rounds - 1) : least;
+          const title = round ? `${list.title} ${round + 1}` : list.title;
+          if (avoid.has(title.toLowerCase()) || puzzles.some((p) => p.title === title)) continue;
+          const offset = Math.round(round * step);
+          puzzles.push({ title, words: Array.from({ length: Math.min(i.wordsPerPuzzle, words.length) }, (_, n) => words[(offset + n) % words.length]) });
+        }
       }
       return { puzzles } as TaskOutput<T>;
     }

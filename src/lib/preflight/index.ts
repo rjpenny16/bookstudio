@@ -24,7 +24,7 @@ import { FONTS } from "@/lib/render/fonts";
 import { elementBounds, elementLabel } from "@/lib/schema/elements";
 import { isLowContent, type Element, type Project } from "@/lib/schema/project";
 import { round, ptToIn } from "@/lib/util/ids";
-import { aiUsage } from "./aiUsage";
+import { aiUsage, DRAWINGS_NOTE } from "./aiUsage";
 import { ebookCheck } from "./ebook";
 import { hardcoverCheck } from "./hardcover";
 
@@ -332,11 +332,14 @@ export function runPreflight(project: Project): PreflightReport {
     const issues: Issue[] = [];
     if (usage.text && d.text === "none") issues.push({ area: "listing", message: `AI-generated text is present (${usage.textSources.slice(0, 3).join(", ")}); KDP requires disclosing it.` });
     if (usage.images && d.images === "none") issues.push({ area: "listing", message: "AI-generated images are present; KDP requires disclosing them." });
+    const drawingsOnly = usage.drawings && !usage.images && d.images === "none";
+    if (drawingsOnly) issues.push({ area: "listing", message: DRAWINGS_NOTE });
     if (!d.confirmed) issues.push({ area: "listing", message: "Confirm the AI disclosure answers you will give KDP." });
-    const c = check("ai-disclosure", "AI disclosure", issues, true, usage.text || usage.images ? "AI content disclosed and confirmed" : "No AI-generated content; disclosure confirmed", "AI disclosure incomplete", { id: "suggest-ai-disclosure", label: "Fill in from provenance" });
-    if (issues.length === 1 && !d.confirmed && !(usage.text && d.text === "none") && !(usage.images && d.images === "none")) {
+    const c = check("ai-disclosure", "AI disclosure", issues, true, usage.text || usage.images || usage.drawings ? "AI content disclosed and confirmed" : "No AI-generated content; disclosure confirmed", "AI disclosure incomplete", { id: "suggest-ai-disclosure", label: "Fill in from provenance" });
+    // Leaving out AI text or images KDP must be told about blocks the book; an open question only warns.
+    if (issues.length && !(usage.text && d.text === "none") && !(usage.images && d.images === "none")) {
       c.status = "warn";
-      c.fix = undefined;
+      if (!drawingsOnly) c.fix = undefined;
     }
     checks.push(c);
   }

@@ -1,6 +1,6 @@
 import { matchCategory } from "@/lib/kdp/categories";
 import { LISTING, PROHIBITED_LISTING_TERMS } from "@/lib/kdp/rules";
-import type { BookType, ListingMetadata } from "@/lib/schema/project";
+import { isLowContent, type BookType, type ListingMetadata } from "@/lib/schema/project";
 
 export interface ListingValidation {
   errors: string[];
@@ -55,7 +55,7 @@ export function validateListing(m: ListingMetadata, bookType?: BookType): Listin
   if (m.categories.length === 0) warnings.push("Pick up to 3 categories when you publish.");
   const unknown = m.categories.filter((c) => c.trim() && !matchCategory(c));
   if (unknown.length) warnings.push(`Not a known Amazon Books category: ${unknown.join(", ")}.`);
-  if (bookType && (bookType === "puzzle" || bookType === "coloring") && m.isbn.kind === "none") warnings.push("Puzzle and coloring books are not low-content; KDP will ask for an ISBN (free KDP ISBN is fine).");
+  if (bookType && !isLowContent(bookType) && m.isbn.kind === "none") warnings.push("KDP asks for an ISBN for this kind of book. Choose the free KDP ISBN, or enter your own.");
   return { errors, warnings, cleanable };
 }
 

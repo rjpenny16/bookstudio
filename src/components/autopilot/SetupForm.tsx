@@ -1,7 +1,10 @@
 "use client";
 
 import { AUTOPILOT_BOOK_TYPES, inferSetup } from "@/lib/agent/setup";
+import { topicFor, type CatalogEntry } from "@/lib/agent/catalog";
 import { ART_CANDIDATES } from "@/lib/agent/constants";
+import { undrawnSubject } from "@/lib/agent/pictures";
+import { THEMES } from "@/lib/art/themes";
 import { estimateRun, formatTokens } from "@/lib/agent/estimate";
 import { MAX_PAGES, MIN_PAGES } from "@/lib/agent/blueprint";
 import type { AiStatus } from "@/lib/ai/client";
@@ -33,9 +36,11 @@ export interface SetupState {
 
 /** Starting points shown as chips. */
 export const EXAMPLES: { topic: string; audience: string }[] = [
-  { topic: "gratitude journal for nurses", audience: "nurses and healthcare workers" },
+  { topic: "dinosaur coloring book", audience: "kids ages 4-8" },
+  { topic: "outer space activity book", audience: "kids ages 4-8" },
   { topic: "large print sudoku", audience: "seniors" },
   { topic: "ocean animals word search", audience: "kids ages 6-9" },
+  { topic: "gratitude journal for nurses", audience: "nurses and healthcare workers" },
   { topic: "fishing log book", audience: "anglers" },
   { topic: "cozy murder mystery at a seaside hotel", audience: "adults" },
 ];
@@ -98,20 +103,22 @@ export function CostEstimate({ setup, status, images }: { setup: SetupState; sta
   );
 }
 
-export function SetupForm({ value, onChange, images, disabled }: { value: SetupState; onChange: (s: SetupState) => void; images: ImageStatus | null; disabled?: boolean }) {
+export function SetupForm({ value, onChange, images, disabled, kind }: { value: SetupState; onChange: (s: SetupState) => void; images: ImageStatus | null; disabled?: boolean; /** The kind of book picked first, if one was. */ kind?: CatalogEntry }) {
   const set = (patch: Partial<SetupState>) => onChange({ ...value, ...patch });
-  const r = resolveSetup(value);
+  const topic = topicFor(kind, value.topic);
+  const r = resolveSetup({ ...value, topic });
   const art = artEnabled(value, images);
+  const undrawn = r.bookType === "coloring" || r.bookType === "activity" ? undrawnSubject(topic) : null;
   return (
     <fieldset className="stack" disabled={disabled} style={{ border: 0, padding: 0, margin: 0 }}>
       <div className="field-row setup-main">
         <label className="field" style={{ flex: 2 }}>
           What is the book about?
-          <input value={value.topic} onChange={(e) => set({ topic: e.target.value })} placeholder="e.g. gratitude journal for nurses" />
+          <input value={value.topic} onChange={(e) => set({ topic: e.target.value })} placeholder={kind ? `e.g. ${kind.ideas[0].topic}` : "e.g. ocean animals coloring book"} />
         </label>
         <label className="field" style={{ flex: 1 }}>
           Who is it for?
-          <input value={value.audience} onChange={(e) => set({ audience: e.target.value })} placeholder="e.g. nurses, kids ages 6-9, seniors" />
+          <input value={value.audience} onChange={(e) => set({ audience: e.target.value })} placeholder={kind ? kind.audience : "e.g. kids ages 4-8, adults, seniors"} />
         </label>
       </div>
       {value.topic.trim() && (
@@ -122,6 +129,11 @@ export function SetupForm({ value, onChange, images, disabled }: { value: SetupS
           <span className="muted">
             {value.bookType ? "Book type set by you" : `Book type: ${r.inferred.reasons.bookType}`}. {value.trimId ? "Trim set by you." : `Trim: ${r.inferred.reasons.trimId}.`}
           </span>
+        </div>
+      )}
+      {undrawn && (
+        <div className="notice notice-warn" role="status">
+          There are no built-in drawings of &ldquo;{undrawn}&rdquo;, so the pages would show something else. The library has: {THEMES.map((t) => t.label.toLowerCase()).join(", ")}. You can also add your own line art after the book is made.
         </div>
       )}
       <details>

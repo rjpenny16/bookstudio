@@ -17,7 +17,7 @@ import { LISTING } from "@/lib/kdp/rules";
 import { validateListing } from "@/lib/metadata/validate";
 import type { PreflightReport } from "@/lib/preflight";
 import { applyFix } from "@/lib/preflight/fixes";
-import { aiUsage } from "@/lib/preflight/aiUsage";
+import { aiUsage, DRAWINGS_NOTE } from "@/lib/preflight/aiUsage";
 import { applyRevisedListing, qualityReport } from "@/lib/quality";
 import { critiqueListing, reviewVisuals } from "@/lib/quality/review";
 import { exportChecklist, type ChecklistTarget } from "@/lib/quality/exportChecklist";
@@ -219,9 +219,14 @@ export function ReviewTab({ report, onGo }: { report: PreflightReport; onGo: (ta
                 Next: {checklist.next.action}
               </button>
             ) : (
-              <button className="btn btn-sm btn-primary" onClick={() => goTo("publish")}>
-                Ready: export the package
-              </button>
+              <div className="row">
+                <button className="btn btn-sm" onClick={() => goTo("publish")}>
+                  Ready: export the package
+                </button>
+                <button className="btn btn-sm btn-primary" onClick={() => onGo("upload")}>
+                  Upload to KDP
+                </button>
+              </div>
             )}
           </div>
           <ol className="checklist" aria-label="Export checklist">
@@ -498,9 +503,10 @@ export function ReviewTab({ report, onGo }: { report: PreflightReport; onGo: (ta
           </h2>
           <div className="grid grid-3" style={{ gap: 8 }}>
             {disclosure("text", "Text", usage.text)}
-            {disclosure("images", "Images", usage.images)}
+            {disclosure("images", "Images", usage.images || usage.drawings)}
             {disclosure("translation", "Translations", false)}
           </div>
+          {usage.drawings && <p className="field-hint" style={{ margin: 0 }}>{DRAWINGS_NOTE}</p>}
           <label className="check">
             <input id="confirm-disclosure" type="checkbox" checked={m.aiDisclosure.confirmed} onChange={(e) => setMeta((d) => void (d.aiDisclosure.confirmed = e.target.checked))} />
             <span>These answers are correct; I&apos;ll give them to KDP.</span>
@@ -518,7 +524,7 @@ export function ReviewTab({ report, onGo }: { report: PreflightReport; onGo: (ta
           ) : (
             <div className="notice notice-pass">
               No blocking issues. {report.passed} of {report.total} checks pass
-              {report.total - report.passed > 0 ? `; ${report.total - report.passed} more are warnings or notes worth a look before you upload.` : "."}
+              {report.total - report.passed > 0 ? `; ${report.total - report.passed === 1 ? "1 more is a warning or note" : `${report.total - report.passed} more are warnings or notes`} worth a look before you upload.` : "."}
             </div>
           )}
           <label className="check">
@@ -539,8 +545,11 @@ export function ReviewTab({ report, onGo }: { report: PreflightReport; onGo: (ta
             </div>
           )}
           <p className="field-hint" style={{ margin: 0 }}>
-            BookStudio never publishes for you. Upload the files in KDP, check the Print Previewer and press Publish yourself.
+            BookStudio never publishes for you. The next page has every answer KDP asks for, in its order, with the files to upload.
           </p>
+          <button className="btn btn-sm" onClick={() => onGo("upload")}>
+            Go to Upload to KDP
+          </button>
         </section>
       </aside>
     </div>

@@ -40,11 +40,12 @@ export function estimateRun(i: EstimateInput): RunEstimate {
   let tokLow = 2_500 + 3_000 + 3_000 + 4_000 + 5_000 + 5_000 + 9_000;
   let tokHigh = 6_000 + 8_000 + 8_000 + 9_000 + 12_000 + 10_000 + 20_000 * 2;
   // Section content: 1-6 sections; sudoku/maze/number search need none, so puzzle books often need fewer.
-  const sections: [number, number] = PUZZLES_WITHOUT_TEXT.includes(i.bookType) ? [0, 5] : i.bookType === "notebook" || i.bookType === "log-book" ? [0, 2] : [1, 5];
+  // Drawings and most kids' activities are made by the app itself and need no text at all.
+  const sections: [number, number] = i.bookType === "coloring" ? [0, 0] : i.bookType === "activity" ? [0, 3] : PUZZLES_WITHOUT_TEXT.includes(i.bookType) ? [0, 5] : i.bookType === "notebook" || i.bookType === "log-book" ? [0, 2] : [1, 5];
   // Content is written in batches (30 items on an API; on codex 20 prompts or a few puzzles per call), so the longest
   // book (300 pages) takes up to 10 calls across its sections on an API and more on codex.
   const batch = (i.provider === "codex" ? codexLimits() : DEFAULT_LIMITS).batch;
-  const perCall = PUZZLES_WITHOUT_TEXT.includes(i.bookType) ? Math.round((batch["word-lists"] + batch["crossword-clues"]) / 2) : batch["journal-prompts"];
+  const perCall = PUZZLES_WITHOUT_TEXT.includes(i.bookType) || i.bookType === "activity" ? Math.round((batch["word-lists"] + batch["crossword-clues"]) / 2) : batch["journal-prompts"];
   const batches = Math.max(sections[1], Math.ceil(MAX_PAGES / perCall));
   low += sections[0];
   // Each section may also need three top-up rounds, a review and one rewrite of its weak items.

@@ -176,6 +176,16 @@ export interface PathElement extends BaseElement {
   fill: string | null;
   stroke: string | null;
   strokeWidth: number;
+  /** A whole drawing in one element: layers from back to front, drawn instead of `d`. */
+  layers?: PathLayer[];
+}
+
+/** One layer of a drawing. `strokeWidth` is in viewBox units, so lines scale with the drawing. */
+export interface PathLayer {
+  d: string;
+  fill?: string;
+  stroke?: string;
+  strokeWidth?: number;
 }
 
 export type PatternSpec =
@@ -301,6 +311,12 @@ export interface AiDisclosure {
   confirmed: boolean;
 }
 
+/** Youngest and oldest reader, in years. */
+export interface ReadingAge {
+  min: number;
+  max: number;
+}
+
 export interface ListingMetadata {
   title: string;
   subtitle: string;
@@ -315,6 +331,8 @@ export interface ListingMetadata {
   isbn: { kind: "none" | "kdp-free" | "own"; value: string };
   adultContent: boolean;
   aiDisclosure: AiDisclosure;
+  /** Reading age for KDP: null for "none", unset to go by the audience (optional). */
+  readingAge?: ReadingAge | null;
   /** Amazon's id for the published paperback, pasted in once it's live; links sales reports to the book (optional). */
   asin?: string;
 }

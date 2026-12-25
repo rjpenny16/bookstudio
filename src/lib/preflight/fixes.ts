@@ -7,7 +7,7 @@ import type { Element, Page, Project } from "@/lib/schema/project";
 import { newId } from "@/lib/util/ids";
 import { reflowCoverElements } from "@/lib/cover/reflow";
 import { editionDraft } from "@/lib/schema/formats";
-import { aiUsage } from "./aiUsage";
+import { aiUsage, mostlyPictures } from "./aiUsage";
 import type { FixId } from "./index";
 
 /** Translate (and if needed shrink) an element so its bounds fit inside `box`. */
@@ -109,7 +109,7 @@ export function applyFix(project: Project, fix: FixId): Project {
       return produce(project, (d) => {
         const u = aiUsage(project);
         if (u.text && d.metadata.aiDisclosure.text === "none") d.metadata.aiDisclosure.text = "some";
-        if (u.images && d.metadata.aiDisclosure.images === "none") d.metadata.aiDisclosure.images = "some";
+        if ((u.images || u.drawings) && d.metadata.aiDisclosure.images === "none") d.metadata.aiDisclosure.images = mostlyPictures(project) ? "most" : "some";
         // Confirmation stays a human decision.
       });
     case "fix-paper-ink":
