@@ -2,6 +2,7 @@ import { generatePages } from "@/lib/generators/pages";
 import { interiorStyle } from "@/lib/generators/style";
 import { coverGeometry, interiorGeometry } from "@/lib/kdp/geometry";
 import { GENRES } from "@/lib/cover/genres";
+import { configMotif } from "@/lib/cover/inside";
 import { buildCover, PALETTES } from "@/lib/cover/templates";
 import type { Element } from "@/lib/schema/project";
 import { paperbackSpec } from "@/lib/schema/spec";
@@ -30,6 +31,7 @@ export function catalogArt(entry: CatalogEntry): CatalogArt {
       badge: s.badge,
       type: genre.type,
       seed: 7,
+      motif: configMotif(s.coverPuzzle ?? s.page),
       ...(s.themes ? { picture: { themes: s.themes, detailed: !!s.detailed, topic: s.title } } : {}),
     },
     cg,

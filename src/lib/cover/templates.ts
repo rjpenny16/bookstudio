@@ -335,11 +335,12 @@ export function buildCover(templateId: string, input: CoverInput, cg: CoverGeome
       // The book's own first puzzle, centered in the space between the subtitle and the author.
       if (input.motif) {
         const top = subY + (input.subtitle ? subH + 22 : 6);
-        const size = Math.min(f.width * 0.74, authorTop - 14 - top);
+        const bottom = authorTop - 24;
+        const size = Math.min(f.width * 0.74, bottom - top);
         if (size >= f.width * 0.3) {
           const card = mixHex(p.bg, "#ffffff", 0.9);
-          const box = { x: f.x + (f.width - size) / 2, y: top + (authorTop - 14 - top - size) / 2, width: size, height: size };
-          els.push(rect({ x: box.x + 6, y: box.y + 6, width: size, height: size, fill: mixHex(p.bg, "#000000", 0.25), opacity: 0.5, name: "Motif shadow" }));
+          const box = { x: f.x + (f.width - size) / 2, y: top + (bottom - top - size) / 2, width: size, height: size };
+          if (!input.motif.squares) els.push(rect({ x: box.x + 6, y: box.y + 6, width: size, height: size, fill: mixHex(p.bg, "#000000", 0.25), opacity: 0.5, name: "Motif shadow" }));
           els.push(...motifGrid(input.motif, box, { line: legibleOn(card, p.fg, ["#111111"]), ink: legibleOn(card, p.fg, ["#111111"], 4.5), fill: card, family: face(input, "support", "Oswald") }));
         }
       }

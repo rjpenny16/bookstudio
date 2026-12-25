@@ -1,5 +1,6 @@
 import { isActivity } from "@/lib/generators/activities";
-import { numberSearchLists, pieceCount, puzzleCount } from "@/lib/generators/pages";
+import { normalizeAnswer, type Crossword } from "@/lib/generators/crossword";
+import { crosswordsOf, numberSearchLists, pieceCount, puzzleCount, type GeneratorConfig } from "@/lib/generators/pages";
 import { generateSudoku } from "@/lib/generators/sudoku";
 import { DIGITS, generateWordSearch } from "@/lib/generators/wordsearch";
 import type { Project } from "@/lib/schema/project";
@@ -101,22 +102,56 @@ export function coverBadge(project: Project): string {
   return "";
 }
 
+/** The fullest 9 x 9 corner of a crossword, with its longest answer filled in (never one a story keeps secret). */
+function crosswordMotif(cw: Crossword, secret?: string): CoverMotif {
+  const N = 9;
+  const used = (r: number, c: number) => cw.grid[r]?.[c] != null;
+  // Small grids sit in the middle of the window; larger ones are searched for their busiest part.
+  const starts = (n: number) => (n <= N ? [-Math.floor((N - n) / 2)] : Array.from({ length: n - N + 1 }, (_, i) => i));
+  const at = Array.from({ length: N * N }, (_, i) => [Math.floor(i / N), i % N] as const);
+  let best = { r: 0, c: 0, count: -1 };
+  for (const r of starts(cw.rows))
+    for (const c of starts(cw.cols)) {
+      const count = at.filter(([y, x]) => used(r + y, c + x)).length;
+      if (count > best.count) best = { r, c, count };
+    }
+  const inWindow = (y: number, x: number) => y >= 0 && y < N && x >= 0 && x < N && used(best.r + y, best.c + x);
+  // A square whose neighbours all fall outside the window would float on its own, so it is left out.
+  const squares = at.map(([y, x]) => (inWindow(y, x) && (inWindow(y - 1, x) || inWindow(y + 1, x) || inWindow(y, x - 1) || inWindow(y, x + 1)) ? 0 : null) as number | null);
+  const cells = at.map(() => "");
+  const index = (r: number, c: number) => (r >= best.r && r < best.r + N && c >= best.c && c < best.c + N ? (r - best.r) * N + c - best.c : -1);
+  const path = (w: Crossword["words"][number]) => [...w.answer].map((_, k) => (w.dir === "across" ? index(w.row, w.col + k) : index(w.row + k, w.col)));
+  for (const w of cw.words) if (path(w)[0] >= 0 && squares[path(w)[0]] !== null) squares[path(w)[0]] = w.number;
+  const shown = cw.words.filter((w) => w.answer !== secret && path(w).every((i) => i >= 0)).sort((a, b) => b.answer.length - a.answer.length || (a.dir === b.dir ? 0 : a.dir === "across" ? -1 : 1))[0];
+  if (shown) path(shown).forEach((i, k) => (cells[i] = shown.answer[k]));
+  return { kind: "letters", blocks: false, cells, squares };
+}
+
 /**
- * The cover motif for a puzzle book: the first puzzle of its first sudoku,
- * word-search or number-search section, regenerated from the section's seed
- * so it is exactly the puzzle on that page.
+ * The first puzzle of a sudoku, word-search, number-search or crossword
+ * section, regenerated from its seed so it is exactly the puzzle on that page.
  */
+export function configMotif(c: GeneratorConfig): CoverMotif | undefined {
+  if ("part" in c && c.part === "solutions") return undefined;
+  if (c.kind === "sudoku") return { kind: "digits", blocks: true, cells: generateSudoku(c.seed, c.difficulty).puzzle.map((v) => (v ? String(v) : "")) };
+  if (c.kind === "crossword") {
+    const first = crosswordsOf({ ...c, puzzles: c.puzzles.slice(0, 1) })[0];
+    if (first) return crosswordMotif(first.cw, first.key && normalizeAnswer(first.key));
+  }
+  const list = c.kind === "word-search" ? c.puzzles[0]?.words : c.kind === "number-search" ? numberSearchLists(c)[0]?.words : undefined;
+  if ((c.kind === "word-search" || c.kind === "number-search") && list) {
+    const ws = generateWordSearch(list, c.size, c.difficulty, c.seed, c.kind === "number-search" ? DIGITS : undefined);
+    // The top-left 9 x 9 of the grid.
+    return { kind: c.kind === "number-search" ? "digits" : "letters", blocks: false, cells: ws.grid.slice(0, 9).flatMap((row) => row.slice(0, 9)) };
+  }
+  return undefined;
+}
+
+/** The cover motif for a puzzle book: the first of its puzzles that can be shown as a grid. */
 export function coverMotif(project: Project): CoverMotif | undefined {
   for (const s of project.interior.sections) {
-    const c = s.config;
-    if ("part" in c && c.part === "solutions") continue;
-    if (c.kind === "sudoku") return { kind: "digits", blocks: true, cells: generateSudoku(c.seed, c.difficulty).puzzle.map((v) => (v ? String(v) : "")) };
-    const list = c.kind === "word-search" ? c.puzzles[0]?.words : c.kind === "number-search" ? numberSearchLists(c)[0]?.words : undefined;
-    if ((c.kind === "word-search" || c.kind === "number-search") && list) {
-      const ws = generateWordSearch(list, c.size, c.difficulty, c.seed, c.kind === "number-search" ? DIGITS : undefined);
-      // The top-left 9 x 9 of the grid.
-      return { kind: c.kind === "number-search" ? "digits" : "letters", blocks: false, cells: ws.grid.slice(0, 9).flatMap((row) => row.slice(0, 9)) };
-    }
+    const motif = configMotif(s.config);
+    if (motif) return motif;
   }
   return undefined;
 }

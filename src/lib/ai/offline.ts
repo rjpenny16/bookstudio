@@ -100,7 +100,7 @@ function offlineBlurb(i: { title: string; bookType: string; audience: string; pa
       activity: /scissor|cutting/i.test(i.title) ? "Every page is something new to do, and all you need is a pair of children's scissors and a few crayons." : "Every page is something new to do, and all you need is a pencil and a few crayons.",
       journal: "Each page gives you a gentle prompt and room to write, with no pressure to fill it perfectly.",
       planner: "Each spread gives you space for priorities, appointments and notes, so nothing slips through.",
-      "log-book": "Each page has clear columns to fill in, so entries stay neat and easy to look back on.",
+      "log-book": "Each page has clear columns to fill in, so entries stay neat and easy to look back on. There is nothing to set up or charge: open it, fill in the next line and get back to what you were doing.",
       mystery: "Read each chapter, solve the word searches, crosswords, scrambles and codes that follow it, and collect the clues that crack the case, with every answer and the full solution at the back.",
     } as Record<string, string>)[i.bookType] ?? "",
     i.bookType === "coloring" ? (kids ? `Made for ${who}, with thick lines and big spaces that suit small hands.` : `Made for ${who}, with crisp lines and designs that suit pencils, gel pens and markers.`) : `Made for ${who}, with clear, uncluttered pages that are easy on the eyes.`,

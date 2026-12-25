@@ -43,6 +43,8 @@ export interface CatalogEntry {
     themes?: string[];
     detailed?: boolean;
     page: GeneratorConfig;
+    /** A puzzle for the cover, when the page isn't one that shows well there. */
+    coverPuzzle?: GeneratorConfig;
   };
 }
 
@@ -203,7 +205,7 @@ export const CATALOG: CatalogEntry[] = [
     noun: "sudoku",
     audience: "adults",
     ideas: [grown("large print sudoku", "seniors"), grown("easy sudoku", "beginners"), grown("sudoku puzzles", "adults"), kids("sudoku", "kids ages 8-12")],
-    sample: { title: "Large Print Sudoku", subtitle: "Easy to Hard, One Puzzle per Page", badge: "120 puzzles", template: "spiral", palette: "ocean", genre: "puzzle", page: { kind: "sudoku", count: 1, difficulty: "easy", perPage: 1, solutions: false, seed: 3 } },
+    sample: { title: "Large Print Sudoku", subtitle: "Easy to Hard, One Puzzle per Page", badge: "120 puzzles", template: "puzzle", palette: "ocean", genre: "puzzle", page: { kind: "sudoku", count: 1, difficulty: "easy", perPage: 1, solutions: false, seed: 3 } },
   },
   {
     id: "crossword",
@@ -225,7 +227,7 @@ export const CATALOG: CatalogEntry[] = [
     noun: "puzzle book",
     audience: "adults",
     ideas: [grown("large print puzzle book", "seniors"), grown("brain games puzzle book"), kids("mazes and word puzzles", "kids ages 6-9"), grown("cryptogram puzzles")],
-    sample: { title: "The Big Book of Brain Games", subtitle: "Six Kinds of Puzzle for Adults", badge: "120 puzzles", template: "color-blocks", palette: "midnight", genre: "puzzle", page: { kind: "maze", count: 1, difficulty: "hard", solutions: false, seed: 5 } },
+    sample: { title: "The Big Book of Brain Games", subtitle: "Six Kinds of Puzzle for Adults", badge: "120 puzzles", template: "color-blocks", palette: "midnight", genre: "puzzle", page: { kind: "maze", count: 1, difficulty: "hard", solutions: false, seed: 5 }, coverPuzzle: { kind: "sudoku", count: 1, difficulty: "easy", perPage: 1, solutions: false, seed: 5 } },
   },
   {
     id: "mystery",
