@@ -190,6 +190,7 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
 }
 .btn:hover:not(:disabled) { background: var(--fill-2); }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.make-go .btn:disabled { opacity: 1; cursor: progress; }
 .btn-primary { background: var(--accent); color: var(--accent-ink); }
 .btn-primary:hover:not(:disabled) { background: color-mix(in oklab, var(--accent) 86%, var(--dye)); }
 .btn-danger { color: var(--fail); }

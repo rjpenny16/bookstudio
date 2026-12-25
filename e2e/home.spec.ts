@@ -63,3 +63,21 @@ test("the book stands beside or above the sentence at every width, never over it
     expect(await page.evaluate(() => document.scrollingElement!.scrollWidth - document.documentElement.clientWidth), `${width}px`).toBeLessThanOrEqual(0);
   }
 });
+
+test("a click made before the page is ready waits instead of being lost", async ({ page }) => {
+  let send = () => {};
+  const held = new Promise<void>((r) => (send = r));
+  await page.route("**/_next/static/**/*.js", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/new", { waitUntil: "commit" });
+  const create = page.getByRole("button", { name: "Create book" });
+  await expect(create).toBeDisabled();
+  await expect(page.getByLabel("Working title")).not.toBeEditable();
+  send();
+  await page.getByLabel("Working title").fill("Early bird");
+  await create.click();
+  await expect(page).toHaveURL(/\/projects\/prj_/);
+  await expect(page.locator(".ws-title")).toHaveText("Early bird");
+});

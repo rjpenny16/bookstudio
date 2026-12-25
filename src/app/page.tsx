@@ -19,10 +19,12 @@ import type { Project } from "@/lib/schema/project";
 import { deleteProject, listProjects, loadProject, saveProject, type ProjectSummary } from "@/lib/storage/db";
 import { KIND_DYES } from "@/lib/ui/dye";
 import { useDye } from "@/lib/ui/useDye";
+import { useLive } from "@/lib/ui/useLive";
 import { newId } from "@/lib/util/ids";
 
 export default function Home() {
   const router = useRouter();
+  const live = useLive();
   const [projects, setProjects] = useState<ProjectSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -101,11 +103,11 @@ export default function Home() {
             <div className="blanks">
               <label>
                 <span aria-hidden>{kind.link}</span>
-                <input aria-label="What is the book about?" value={setup.topic} onChange={(e) => setSetup({ ...setup, topic: e.target.value })} placeholder={subjectOf(kind, example.topic)} />
+                <input aria-label="What is the book about?" readOnly={!live} value={setup.topic} onChange={(e) => setSetup({ ...setup, topic: e.target.value })} placeholder={subjectOf(kind, example.topic)} />
               </label>
               <label>
                 <span aria-hidden>for</span>
-                <input aria-label="Who is it for?" value={setup.audience} onChange={(e) => setSetup({ ...setup, audience: e.target.value })} placeholder={ready.audience} />
+                <input aria-label="Who is it for?" readOnly={!live} value={setup.audience} onChange={(e) => setSetup({ ...setup, audience: e.target.value })} placeholder={ready.audience} />
               </label>
             </div>
             <div className="ideas" role="group" aria-label={`Ideas for ${kind.phrase}`}>
@@ -120,7 +122,7 @@ export default function Home() {
             </div>
             {setup.topic.trim() && <UndrawnNotice setup={ready} />}
             <div className="make-go">
-              <button className="btn btn-primary btn-big" type="submit">
+              <button disabled={!live} className="btn btn-primary btn-big" type="submit">
                 Create my book
               </button>
               <p>You get the pages, cover and listing, checked against KDP&apos;s rules. Nothing is published until you do it.</p>

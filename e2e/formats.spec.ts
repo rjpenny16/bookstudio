@@ -92,7 +92,9 @@ test("build a Kindle eBook, compare royalty rates, and export it", async ({ page
   await page.getByLabel("Book type").selectOption("journal");
   await page.getByRole("button", { name: "Create book" }).click();
   await expect(page).toHaveURL(/\/projects\/prj_/);
-  const pages = await page.getByRole("listbox", { name: "Pages" }).getByRole("option").count();
+  const thumbs = page.getByRole("listbox", { name: "Pages" }).getByRole("option");
+  await expect(thumbs.first()).toBeVisible();
+  const pages = await thumbs.count();
 
   await page.getByRole("tab", { name: "Export" }).click();
   const formats = page.locator("#formats");
