@@ -74,16 +74,28 @@ test.beforeAll(async ({ browser }) => {
   await mkdir(OUT, { recursive: true });
 });
 
-/** Seed Math.random so the planned sections and puzzle seeds repeat from run to run. */
+/** Seed Math.random and the ids (a book's cover art is picked from its id), so every run plans and draws the same books. */
 function seedRandom(page: Page, seed: number) {
   return page.addInitScript((s: number) => {
-    let a = s >>> 0;
-    Math.random = () => {
-      a = (a + 0x6d2b79f5) >>> 0;
-      let t = a;
-      t = Math.imul(t ^ (t >>> 15), t | 1);
-      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    const stream = (from: number) => {
+      let a = from >>> 0;
+      return () => {
+        a = (a + 0x6d2b79f5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    };
+    Math.random = stream(s);
+    // Its own stream: how many ids are made depends on timing, and that mustn't move the puzzles.
+    const forIds = stream(s ^ 0x5bd1e995);
+    crypto.getRandomValues = <T extends ArrayBufferView | null>(into: T): T => {
+      if (into) {
+        const bytes = new Uint8Array(into.buffer, into.byteOffset, into.byteLength);
+        for (let k = 0; k < bytes.length; k++) bytes[k] = Math.floor(forIds() * 256);
+      }
+      return into;
     };
   }, seed);
 }
