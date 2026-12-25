@@ -18,7 +18,7 @@ export interface InferredSetup {
 export const AUTOPILOT_BOOK_TYPES: BookType[] = ["coloring", "activity", "puzzle", "notebook", "journal", "planner", "log-book", "mystery"];
 
 const MYSTERY = /\b(murder|mystery|mysteries|whodunn?it|detective|sleuth|crime scene|case file|cold case)\b/i;
-const PUZZLE = /\b(sudoku|word ?search(es)?|word ?find|maze|mazes|cryptograms?|cipher|puzzles?|number ?search|word ?scrambles?|jumble|brain games?|logic)\b/i;
+const PUZZLE = /\b(sudoku|word ?search(es)?|word ?find|cross ?words?|maze|mazes|cryptograms?|cipher|puzzles?|number ?search|word ?scrambles?|jumble|brain games?|logic)\b/i;
 const COLORING = /\b(colou?ring|colou?r[- ]by[- ](numbers?|addition|math|multiplication)|mandalas?)\b/i;
 const ACTIVITY = /\b(activity|activities|workbook|dot[- ]to[- ]dots?|connect the dots|tracing|trace|handwriting|alphabet|abc|i[- ]spy|look and find|spot the differences?|find the differences?|shadow match\w*|how to draw|learn to draw|scissor skills?|cutting practice)\b/i;
 const PLANNER = /\b(planner|agenda|organi[sz]er|calendar|schedule|habit tracker|weekly|monthly|daily plan|lesson plan)\b/i;

@@ -2,6 +2,7 @@ import { produce } from "immer";
 import { aiStatus, callAi, isModelOutput, modelRun, type AiCallResult } from "@/lib/ai/client";
 import { DEFAULT_LIMITS } from "@/lib/ai/limits";
 import type { BlueprintOutput, BriefOutput, TaskName } from "@/lib/ai/tasks";
+import { themesIn } from "@/lib/art/themes";
 import { isArtTemplate, suggestArtTemplate } from "@/lib/cover/art";
 import { designCover, directArt, generateCandidates, paletteFromArt, pickCandidate } from "@/lib/cover/artClient";
 import { PALETTES } from "@/lib/cover/templates";
@@ -27,6 +28,7 @@ import { contentCall, pool, refineContent, reviewContent, writeSection, type Con
 import { genreOf, genreOfProject } from "@/lib/cover/genres";
 import { keepInLibrary } from "@/lib/storage/artLibrary";
 import type { DirectionStage } from "./chat";
+import { isArtKind, isForKids, undrawnSubject } from "./pictures";
 import { checkTitleIdeas, mysteryAvoid, mysteryContents, sectionContents, titleRequest } from "./titles";
 import { assembleMystery, caseFile, editMystery, mysterySizing, mysteryStyle, planMystery, writeMystery, type MysteryAsk } from "./mystery";
 
@@ -265,6 +267,8 @@ export async function runAutopilot(
       );
       const checked = validateBlueprint(r.output, { ...ctx, audience });
       if (checked.fallback) notes.push(checked.fallback);
+      const undrawn = checked.blueprint.sections.some((x) => isArtKind(x.kind) && !themesIn(`${x.theme} ${x.title}`).length) ? undrawnSubject(input.topic) : null;
+      if (undrawn) notes.push(`There are no built-in drawings of "${undrawn}", so the pages use ${isForKids(`${input.topic} ${audience}`) ? "cute animals" : "flowers, mandalas and patterns"}. Pick a theme the library has, or add your own line art, before you publish under this title.`);
       const bp: BlueprintOutput = checked.blueprint;
       const sections = planSections(bp, { ...ctx, audience, trimId: trim.id, pageTarget });
       return [{ blueprint: bp, blueprintRunId: checked.fallback ? undefined : r.runId, planned: sections }, `${sections.length} section(s): ${sections.map((s) => s.label).join(", ")}`];

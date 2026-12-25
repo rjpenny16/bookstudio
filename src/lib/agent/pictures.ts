@@ -31,6 +31,22 @@ export function coloringStyleFor(text: string): ColoringStyle {
   return "detailed";
 }
 
+const PLAIN_WORDS = new Set(
+  "a an and the of for with to my our your in on at book books coloring colouring color colour colors by number numbers addition subtraction multiplication math activity activities workbook pages page kids kid children child toddler toddlers preschool preschoolers kindergarten boys girls adults adult teens women men seniors ages age year years old big bold easy simple detailed fun super cool cute relaxing calming stress relief large print jumbo first best ultimate amazing dot dots connect maze mazes puzzle puzzles word words search searches scramble scrambles i spy look find spot difference differences shadow shadows match matching how draw drawing learn step trace tracing letter letters alphabet abc handwriting practice line lines shape shapes pen control scissor scissors skill skills cutting cut paste picture pictures game games travel gift gifts set volume vol edition new mixed variety brain"
+    .split(" "),
+);
+
+/**
+ * What a picture book is asked to be about when the drawing library has none
+ * of it ("lighthouse"); null when it does, or when no subject is named. The
+ * book is still made, with the default drawings, so whoever asked must be told.
+ */
+export function undrawnSubject(topic: string): string | null {
+  if (themesIn(topic).length) return null;
+  const words = topic.toLowerCase().replace(/[^a-z\s'-]/g, " ").split(/[\s-]+/).filter((w) => w.length > 1 && !PLAIN_WORDS.has(w));
+  return words.length ? words.join(" ") : null;
+}
+
 const TRACED = /letter|alphabet|\babc\b|number|shape|word|line/i;
 
 /** What a tracing section traces, from its title ("Trace the Numbers"). */
