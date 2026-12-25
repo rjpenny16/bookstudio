@@ -234,6 +234,22 @@ async function drawElement(ctx: Ctx, page: PDFPage, el: Element, o: Origin): Pro
       const sx = el.width / (el.viewBoxW || 1);
       const sy = el.height / (el.viewBoxH || 1);
       page.pushOperators(pushGraphicsState(), concatTransformationMatrix(sx, 0, 0, sy, X(el.x), Y(el.y)));
+      if (el.layers) {
+        page.pushOperators(setLineJoin(LineJoinStyle.Round));
+        for (const l of el.layers)
+          page.drawSvgPath(l.d, {
+            x: 0,
+            y: 0,
+            color: l.fill ? hexToRgb(l.fill) : undefined,
+            borderColor: l.stroke ? hexToRgb(l.stroke) : undefined,
+            borderWidth: l.stroke ? l.strokeWidth ?? 1 : 0,
+            borderLineCap: LineCapStyle.Round,
+            opacity,
+            borderOpacity: opacity,
+          });
+        page.pushOperators(popGraphicsState());
+        break;
+      }
       page.drawSvgPath(el.d, {
         x: 0,
         y: 0,

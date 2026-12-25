@@ -176,6 +176,16 @@ export interface PathElement extends BaseElement {
   fill: string | null;
   stroke: string | null;
   strokeWidth: number;
+  /** A whole drawing in one element: layers from back to front, drawn instead of `d`. */
+  layers?: PathLayer[];
+}
+
+/** One layer of a drawing. `strokeWidth` is in viewBox units, so lines scale with the drawing. */
+export interface PathLayer {
+  d: string;
+  fill?: string;
+  stroke?: string;
+  strokeWidth?: number;
 }
 
 export type PatternSpec =

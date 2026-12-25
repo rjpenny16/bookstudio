@@ -4,13 +4,15 @@ import type { ArtifactProvenance, Asset, Element, Page, PrintSpec } from "@/lib/
 import { measureLines, textWidth } from "@/lib/render/metrics";
 import { approxMeasure, lineAdvance, textBlockHeight, wrapText } from "@/lib/render/textLayout";
 import { inToPt, newId } from "@/lib/util/ids";
+import { activityCount, activityPages, generateActivity, isActivity, isKeyed, type ActivityConfig } from "./activities";
 import { addDays, addMonths, monthGrid, monthLabel, parseStart, shortDate, startOfWeek, WEEKDAYS, WEEKDAYS_SHORT } from "./calendar";
 import { generateCrossword, normalizeAnswer, type Crossword, type CrosswordDifficulty } from "./crossword";
 import { generateCryptogram, type Cryptogram } from "./cryptogram";
 import { generateMaze, mazeSolutionPath, mazeWallsPath, type Maze } from "./maze";
 import { createRng, randInt, randomSeed } from "./rng";
+import { cellText, fitSize, heading, headingBlock, INK, labelLine, LIGHT, ornamentElements, page, RULE, SANS, tag, type Ctx } from "./layout";
 import { scrambleWords, secretOrder } from "./scramble";
-import { CLASSIC_STYLE, LARGE_PRINT_MIN_PT, ornament, type InteriorStyle } from "./style";
+import { CLASSIC_STYLE, LARGE_PRINT_MIN_PT, type InteriorStyle } from "./style";
 import { generateSudoku, type Sudoku, type SudokuDifficulty } from "./sudoku";
 import { DIGITS, generateWordSearch, normalizeWord, type WordSearch, type WordSearchDifficulty } from "./wordsearch";
 
@@ -22,7 +24,7 @@ import { DIGITS, generateWordSearch, normalizeWord, type WordSearch, type WordSe
  */
 export type PuzzlePart = "all" | "puzzles" | "solutions";
 
-interface PuzzleCommon {
+export interface PuzzleCommon {
   solutions: boolean;
   seed: number;
   part?: PuzzlePart;
@@ -94,19 +96,30 @@ export type GeneratorConfig =
       aiRunId?: string;
     } & PuzzleCommon)
   | ({ kind: "cryptogram"; phrases: string[]; difficulty: "easy" | "medium" | "hard"; perPage: 1 | 2; aiRunId?: string } & PuzzleCommon)
-  | { kind: "coloring"; assetIds: string[]; blankBacks: boolean };
+  /** Your own uploaded line art. */
+  | { kind: "coloring"; assetIds: string[]; blankBacks: boolean }
+  | ActivityConfig;
 
 export type GeneratorKind = GeneratorConfig["kind"];
 
 export interface GeneratorInfo {
   kind: GeneratorKind;
   label: string;
-  group: "Low-content" | "Puzzles" | "Front matter" | "Art";
+  group: "Coloring" | "Kids' activities" | "Puzzles" | "Low-content" | "Front matter";
   description: string;
   defaults: () => GeneratorConfig;
 }
 
 export const GENERATORS: GeneratorInfo[] = [
+  { kind: "coloring-pages", label: "Coloring pages", group: "Coloring", description: "Ready-drawn line art for a theme, each page different", defaults: () => ({ kind: "coloring-pages", themes: ["animals"], style: "kids", count: 40, blankBacks: true, seed: randomSeed() }) },
+  { kind: "color-by-number", label: "Color by number", group: "Coloring", description: "Pictures with a color key: numbers, sums or times tables", defaults: () => ({ kind: "color-by-number", themes: ["animals"], count: 30, difficulty: "easy", blankBacks: true, seed: randomSeed() }) },
+  { kind: "dot-to-dot", label: "Dot to dot", group: "Kids' activities", description: "Join the numbered dots to finish the picture", defaults: () => ({ kind: "dot-to-dot", themes: ["animals"], count: 30, difficulty: "medium", solutions: true, seed: randomSeed() }) },
+  { kind: "i-spy", label: "I spy", group: "Kids' activities", description: "Count how many of each picture are hiding", defaults: () => ({ kind: "i-spy", themes: ["animals"], count: 20, difficulty: "easy", solutions: true, seed: randomSeed() }) },
+  { kind: "spot-difference", label: "Spot the difference", group: "Kids' activities", description: "Two pictures, a few changes to find", defaults: () => ({ kind: "spot-difference", themes: ["animals"], count: 20, difficulty: "medium", solutions: true, seed: randomSeed() }) },
+  { kind: "shadow-match", label: "Shadow match", group: "Kids' activities", description: "Draw a line from each picture to its shadow", defaults: () => ({ kind: "shadow-match", themes: ["animals"], count: 20, difficulty: "easy", solutions: true, seed: randomSeed() }) },
+  { kind: "how-to-draw", label: "How to draw", group: "Kids' activities", description: "Step-by-step drawings with a page to practice on", defaults: () => ({ kind: "how-to-draw", themes: ["animals"], count: 25, seed: randomSeed() }) },
+  { kind: "tracing", label: "Tracing", group: "Kids' activities", description: "Letters, numbers, words, shapes and lines to trace", defaults: () => ({ kind: "tracing", what: "letters", themes: ["animals"], count: 26, seed: randomSeed() }) },
+  { kind: "scissors", label: "Scissor skills", group: "Kids' activities", description: "Lines, shapes and pictures to cut out, blank backs", defaults: () => ({ kind: "scissors", themes: ["animals"], count: 24, blankBacks: true, seed: randomSeed() }) },
   { kind: "lined", label: "Lined pages", group: "Low-content", description: "College or wide ruled writing pages", defaults: () => ({ kind: "lined", count: 100, spacingIn: 0.3125, header: true }) },
   { kind: "dot-grid", label: "Dot grid", group: "Low-content", description: "Bullet-journal dot grid", defaults: () => ({ kind: "dot-grid", count: 100, spacingIn: 0.25 }) },
   { kind: "graph", label: "Graph paper", group: "Low-content", description: "Square grid with optional major lines", defaults: () => ({ kind: "graph", count: 100, spacingIn: 0.25, majorEvery: 4 }) },
@@ -155,7 +168,7 @@ export const GENERATORS: GeneratorInfo[] = [
     }),
   },
   { kind: "cryptogram", label: "Cryptogram", group: "Puzzles", description: "Decode letter-substitution sayings", defaults: () => ({ kind: "cryptogram", phrases: ["Slow and steady wins the race", "A journey of a thousand miles begins with a single step"], difficulty: "medium", perPage: 2, solutions: true, seed: randomSeed() }) },
-  { kind: "coloring", label: "Coloring pages", group: "Art", description: "Your line art, one per page, blank backs", defaults: () => ({ kind: "coloring", assetIds: [], blankBacks: true }) },
+  { kind: "coloring", label: "Your own line art", group: "Coloring", description: "Images you upload, one per page, blank backs", defaults: () => ({ kind: "coloring", assetIds: [], blankBacks: true }) },
   { kind: "title-page", label: "Title page", group: "Front matter", description: "Title, subtitle and author", defaults: () => ({ kind: "title-page", title: "Title", subtitle: "", author: "" }) },
   { kind: "belongs-to", label: "This book belongs to", group: "Front matter", description: "Ownership page", defaults: () => ({ kind: "belongs-to" }) },
   { kind: "text-page", label: "Text page", group: "Front matter", description: "Heading and paragraphs: how to use, introduction, thank-you", defaults: () => ({ kind: "text-page", title: "How to Use This Book", body: "Write a short introduction here." }) },
@@ -167,82 +180,6 @@ export const GENERATORS: GeneratorInfo[] = [
 
 export function generatorInfo(kind: GeneratorKind): GeneratorInfo {
   return GENERATORS.find((g) => g.kind === kind)!;
-}
-
-const INK = "#111111";
-const RULE = "#8c8c8c";
-const LIGHT = "#bdbdbd";
-const SANS = "Inter";
-
-interface Ctx {
-  box: Box;
-  style: InteriorStyle;
-  trimW: number;
-  trimH: number;
-  prov: ArtifactProvenance;
-  assets: Map<string, Asset>;
-}
-
-function tag<T extends Element>(ctx: Ctx, el: T, prov?: ArtifactProvenance): T {
-  return { ...el, provenance: prov ?? ctx.prov };
-}
-
-function page(ctx: Ctx, kind: string, elements: Element[], extra: Partial<Page> = {}): Page {
-  return { id: newId("pg"), elements: elements.map((e) => (e.provenance ? e : tag(ctx, e))), generator: { kind }, ...extra };
-}
-
-/** Largest size up to `max` at which `s` fits `width` in at most `lines` lines (never below `min`). */
-function fitSize(s: string, family: string, bold: boolean, max: number, min: number, width: number, lines: number): number {
-  for (let size = max; size > min; size -= 1) if (measureLines(s, family, bold, size, width).length <= lines) return size;
-  return min;
-}
-
-/** A centered page heading in the style's heading face; returns the element and the height it takes. */
-function headingBlock(ctx: Ctx, s: string, y: number, size = ctx.style.sizes.pageTitle): { el: Element; height: number } {
-  const { family, bold } = ctx.style.heading;
-  const fs = fitSize(s, family, bold, size, Math.min(size, 12), ctx.box.width, 2);
-  const n = measureLines(s, family, bold, fs, ctx.box.width).length;
-  const height = textBlockHeight(n, fs, 1.1);
-  return { el: text({ x: ctx.box.x, y, width: ctx.box.width, text: s, fontSize: fs, bold, fontFamily: family, align: "center", color: INK, height, lineHeight: 1.1 }), height };
-}
-
-function heading(ctx: Ctx, s: string, y: number, size = ctx.style.sizes.pageTitle): Element {
-  return headingBlock(ctx, s, y, size).el;
-}
-
-function labelLine(ctx: Ctx, label: string, x: number, y: number, width: number, size = ctx.style.sizes.small): Element[] {
-  const family = ctx.style.label;
-  const w = textWidth(label, family, false, size) + 6;
-  return [
-    text({ x, y: y - size * 1.1, width: Math.max(w, Math.min(width, w + 20)), text: label, fontSize: size, fontFamily: family, color: INK, height: size * 1.13 }),
-    line({ x: x + w, y, width: width - w, height: 0, stroke: RULE, strokeWidth: 0.6 }),
-  ];
-}
-
-/** The style's ornament, `width` wide and centered on `cx`, top at `y`. Returns the elements and their height. */
-function ornamentElements(ctx: Ctx, cx: number, y: number, width: number, color = INK): { els: Element[]; height: number } {
-  const parts = ornament(ctx.style.ornament);
-  const sc = width / parts[0].w;
-  const els = parts.map((o) =>
-    path({ x: cx - width / 2, y, width: o.w * sc, height: o.h * sc, viewBoxW: o.w, viewBoxH: o.h, d: o.d, fill: o.fill ? color : null, stroke: o.fill ? null : color, strokeWidth: o.strokeWidth * sc, name: "Ornament" }),
-  );
-  return { els, height: parts[0].h * sc };
-}
-
-function cellText(x: number, y: number, size: number, s: string, fontSize: number, opts: { bold?: boolean; color?: string; family?: string } = {}): Element {
-  return text({
-    x,
-    y: y + (size - fontSize * 1.13) / 2 + fontSize * 0.04,
-    width: size,
-    height: fontSize * 1.13,
-    text: s,
-    fontSize,
-    bold: opts.bold ?? false,
-    align: "center",
-    color: opts.color ?? INK,
-    fontFamily: opts.family ?? SANS,
-    lineHeight: 1,
-  });
 }
 
 /* ------------------------------ low-content ------------------------------ */
@@ -1410,6 +1347,11 @@ export function storyPagesNeeded(story: { title: string; kicker?: string; body: 
 
 export function generatePages(cfg: GeneratorConfig, opts: GenerateOptions): Page[] {
   const ctx = makeCtx(cfg.kind, opts);
+  if (isActivity(cfg)) {
+    if (!isKeyed(cfg.kind) || !("solutions" in cfg)) return generateActivity(ctx, cfg).pages;
+    const made = generateActivity(ctx, cfg);
+    return [...(showPuzzles(cfg.part) ? made.pages : []), ...(showSolutions(cfg) && made.keys.length ? [...solutionsTitle(ctx, cfg, `${cfg.kind}-solutions`), ...made.keys] : [])];
+  }
   switch (cfg.kind) {
     case "blank":
       // Blank pages carry no number, as in printed books.
@@ -1486,6 +1428,10 @@ export function generatePages(cfg: GeneratorConfig, opts: GenerateOptions): Page
 export function estimatePageCount(cfg: GeneratorConfig): number {
   const puzzlePages = (c: { part?: PuzzlePart; solutions: boolean }, n: number, puzzles: number, keys: number) =>
     (showPuzzles(c.part) ? puzzles : 0) + (showSolutions(c) && n ? (c.part === "solutions" ? 0 : 1) + keys : 0);
+  if (isActivity(cfg)) {
+    const made = activityPages(cfg);
+    return "solutions" in cfg ? puzzlePages(cfg, made.keys, made.pages, made.keys) : made.pages;
+  }
   switch (cfg.kind) {
     case "journal-prompts":
       return cfg.prompts.filter((t) => t.trim()).length;
@@ -1530,6 +1476,7 @@ export function estimatePageCount(cfg: GeneratorConfig): number {
 
 /** Number of puzzles a puzzle config contains (for numbering consecutive sections). */
 export function puzzleCount(cfg: GeneratorConfig): number {
+  if (isActivity(cfg)) return isKeyed(cfg.kind) ? activityCount(cfg) : 0;
   switch (cfg.kind) {
     case "sudoku":
     case "maze":

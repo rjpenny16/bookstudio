@@ -116,11 +116,14 @@ async function toFabric(el: Element, assets: Map<string, Asset>): Promise<Tagged
       else {
         const sx = el.width / (el.viewBoxW || 1);
         const sy = el.height / (el.viewBoxH || 1);
-        const p = new Path(el.d, { fill: el.fill ?? "", stroke: el.stroke ?? "", strokeWidth: el.strokeWidth / ((sx + sy) / 2), strokeLineCap: "round", strokeLineJoin: "round", scaleX: sx, scaleY: sy, objectCaching: false });
-        const minX = p.pathOffset.x - p.width / 2;
-        const minY = p.pathOffset.y - p.height / 2;
-        p.set({ originX: "left", originY: "top", left: el.x + minX * sx - (p.strokeWidth * sx) / 2, top: el.y + minY * sy - (p.strokeWidth * sy) / 2 });
-        content = [p];
+        const layers = el.layers ?? [{ d: el.d, fill: el.fill ?? undefined, stroke: el.stroke ?? undefined, strokeWidth: el.strokeWidth / ((sx + sy) / 2) }];
+        content = layers.map((l) => {
+          const p = new Path(l.d, { fill: l.fill ?? "", stroke: l.stroke ?? "", strokeWidth: l.stroke ? (l.strokeWidth ?? 1) : 0, strokeLineCap: "round", strokeLineJoin: "round", scaleX: sx, scaleY: sy, objectCaching: false });
+          const minX = p.pathOffset.x - p.width / 2;
+          const minY = p.pathOffset.y - p.height / 2;
+          p.set({ originX: "left", originY: "top", left: el.x + minX * sx - (p.strokeWidth * sx) / 2, top: el.y + minY * sy - (p.strokeWidth * sy) / 2 });
+          return p;
+        });
       }
       const g = new Group([frame, ...content], { subTargetCheck: false, interactive: false });
       g.set({ ...common, angle: 0 });

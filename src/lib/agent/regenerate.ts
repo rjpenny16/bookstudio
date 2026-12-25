@@ -63,7 +63,7 @@ export function shiftDifficulty(cfg: GeneratorConfig, feedback: string): Generat
 function answerSections(project: Project, sec: InteriorSection): InteriorSection[] {
   const c = sec.config;
   if (!("seed" in c)) return [];
-  return project.interior.sections.filter((s) => s.id !== sec.id && s.config.kind === c.kind && "seed" in s.config && s.config.seed === c.seed && s.config.part === "solutions");
+  return project.interior.sections.filter((s) => s.id !== sec.id && s.config.kind === c.kind && "seed" in s.config && s.config.seed === c.seed && "part" in s.config && s.config.part === "solutions");
 }
 
 /** Replace the pages of the given sections, keeping everything else, and move contents entries after a section that changed length. */
