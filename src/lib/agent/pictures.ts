@@ -1,6 +1,7 @@
 import type { SectionKind } from "@/lib/ai/tasks";
-import { themesFor, themesIn, type ColoringStyle, type Theme } from "@/lib/art/themes";
-import { activityMax, type ActivityConfig, type ActivityKind, type TraceSet } from "@/lib/generators/activities";
+import { themesFor, themesIn, themesOf, type ColoringStyle, type Theme } from "@/lib/art/themes";
+import { leads, stars } from "@/lib/cover/picture";
+import { activityMax, activityOnTheme, ORNAMENTS, type ActivityConfig, type ActivityKind, type TraceSet } from "@/lib/generators/activities";
 
 /**
  * Planning for the picture sections (coloring, dot to dot, tracing and the
@@ -73,6 +74,8 @@ export interface PictureSpec {
   what: TraceSet;
   difficulty: "easy" | "medium" | "hard";
   blankBacks: boolean;
+  /** The subject the section opens with. */
+  star?: string;
 }
 
 export interface PictureSectionInput {
@@ -85,9 +88,12 @@ export interface PictureSectionInput {
 export function pictureSpec(s: PictureSectionInput, book: { bookType: string; topic: string; audience: string; notes: string }): PictureSpec {
   const words = `${book.topic} ${book.audience} ${book.notes}`;
   const little = isForLittleOnes(words);
+  const themes = sectionThemes(`${s.theme} ${s.title}`, book.topic, book.audience);
+  const star = themes.some((t) => !t.ornate) ? leads(themes, book.topic)[0]?.key : undefined;
   return {
     kind: s.kind,
-    themes: sectionThemes(`${s.theme} ${s.title}`, book.topic, book.audience).map((t) => t.id),
+    themes: themes.map((t) => t.id),
+    ...(star ? { star } : {}),
     style: coloringStyleFor(words),
     what: traceSetFor(TRACED.test(s.title) ? s.title : `${s.title} ${s.theme}`),
     difficulty: little ? "easy" : s.difficulty,
@@ -98,13 +104,14 @@ export function pictureSpec(s: PictureSectionInput, book: { bookType: string; to
 
 export function pictureConfig(p: PictureSpec, count: number, seed: number): ActivityConfig {
   const { themes, difficulty, blankBacks } = p;
+  const star = p.star ? { star: p.star } : {};
   switch (p.kind) {
     case "coloring-pages":
-      return { kind: p.kind, themes, style: p.style, count, blankBacks, seed };
+      return { kind: p.kind, themes, ...star, style: p.style, count, blankBacks, seed };
     case "color-by-number":
-      return { kind: p.kind, themes, count, difficulty, blankBacks, seed };
+      return { kind: p.kind, themes, ...star, count, difficulty, blankBacks, seed };
     case "how-to-draw":
-      return { kind: p.kind, themes, count, seed };
+      return { kind: p.kind, themes, ...star, count, seed };
     case "tracing":
       return { kind: p.kind, what: p.what, themes, count, seed };
     case "scissors":
@@ -119,6 +126,23 @@ export const pagesEach = (p: PictureSpec): number => (p.kind === "how-to-draw" |
 
 /** Most pages a section can fill with no drawing twice. */
 export const pictureCap = (p: PictureSpec): number => activityMax(pictureConfig(p, 1, 1)) * pagesEach(p);
+
+/** Pages a section can fill before it borrows subjects from other themes. */
+export const onThemeCap = (p: PictureSpec): number => activityOnTheme(pictureConfig(p, 1, 1)) * pagesEach(p);
+
+/**
+ * Drawings for a book's own pages: title page, dividers, thank-you. Books for
+ * children and books of pictures get them, starring who is on the cover;
+ * grown-up line art gets ornament instead. Empty for every other book.
+ */
+export function pagePictures(book: { bookType: string; topic: string; audience: string; notes: string }, sections: PictureSpec[]): string[] {
+  const kids = isForKids(`${book.topic} ${book.audience}`);
+  if (!sections.length && !(kids && ["puzzle", "activity", "coloring"].includes(book.bookType))) return [];
+  if (sections.some((s) => s.style === "detailed") && !kids) return ORNAMENTS;
+  const ids = [...new Set(sections.flatMap((s) => s.themes))];
+  const themes = (ids.length ? themesOf(ids) : themesFor(book.topic, false)).filter((t) => !t.ornate);
+  return stars(themes.length ? themes : themesOf(["animals"]), book.topic).map((s) => s.key);
+}
 
 /** Alphabets and number runs only make sense whole: the page counts they can have, smallest first. */
 export function wholeRuns(p: PictureSpec): number[] | null {

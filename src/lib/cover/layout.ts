@@ -170,8 +170,9 @@ export function backCover(cg: CoverGeometry, input: CoverInput, color: string, f
   type Plan = { items: string[]; th: number; size: number; body: string[] };
   const fits = (pl: Plan) => hookH + bodyH(pl.body, pl.size) + (pl.items.length ? 16 + insideH(pl.items) : 0) + (pl.th ? pl.th + 18 : 0) <= avail;
   let plan: Plan | null = null;
-  search: for (const share of [0.3, 0.22]) {
-    for (let n = allItems.length; n >= 0; n--) {
+  // Large pictures when everything fits beside them; otherwise smaller ones before the list gives way.
+  search: for (const [share, least] of [[0.42, allItems.length], [0.36, allItems.length], [0.3, 0], [0.22, 0]]) {
+    for (let n = allItems.length; n >= least; n--) {
       for (const size of [11 * k, 10.5 * k, 10 * k]) {
         const pl = { items: allItems.slice(0, n), th: thumbH(share), size, body };
         if (fits(pl)) {

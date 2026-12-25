@@ -42,7 +42,7 @@ const COATS: Record<string, Coat> = {
   mouse: { main: "Gray", light: "Pink" },
   pig: { main: "Pink", light: "Tan", dark: "Brown" },
   cow: { main: "White", light: "Pink", accent: "Brown" },
-  sheep: { main: "Tan", light: "White", white: "White" },
+  sheep: { main: "White", light: "Pink", white: "White", accent: "Pink" },
   goat: { main: "White", light: "Tan" },
   lion: { main: "Yellow", light: "Tan", accent: "Brown" },
   tiger: { main: "Orange", light: "White" },

@@ -196,17 +196,18 @@ export function visible(shapes: Shape[], r: Raster, keep: (x: number, y: number)
     return px < 0 || py < 0 || px >= r.w || py >= r.h || r.top[py * r.w + px] <= i;
   };
   return shapes.map((shape, i) => {
-    const polys = flatten(shape.g, 1.5 / r.s);
-    const ok = polys.map((p) => (p.closed ? [...p.points, p.points[0]] : p.points).map(([x, y]) => seen(i, x, y) && keep(x, y)));
+    // Points all along straight edges too, or an edge with one hidden corner would vanish whole.
+    const polys = flatten(shape.g, 1.5 / r.s).map((p) => ({ points: [...dense(p.closed ? [...p.points, p.points[0]] : p.points, 1.5 / r.s), ...(p.closed ? p.points.slice(0, 1) : p.points.slice(-1))] }));
+    const ok = polys.map((p) => p.points.map(([x, y]) => seen(i, x, y) && keep(x, y)));
     if (ok.every((run) => run.every(Boolean))) return [shape];
     if (shape.fill === "ink" || shape.w === 0) return [];
     const out: Shape[] = [];
     polys.forEach((p, k) => {
-      const pts = p.closed ? [...p.points, p.points[0]] : p.points;
+      const pts = p.points;
       let run: Pt[] = [];
       const end = () => {
         const len = run.slice(1).reduce((n, q, j) => n + gap(q, run[j]), 0);
-        if (len > 5) out.push({ ...shape, g: polyGeo(run, false), fill: "none" });
+        if (len > 5) out.push({ ...shape, g: polyGeo(straighten(run), false), fill: "none" });
         run = [];
       };
       pts.forEach((q, j) => {
@@ -216,6 +217,14 @@ export function visible(shapes: Shape[], r: Raster, keep: (x: number, y: number)
       end();
     });
     return out;
+  });
+}
+
+/** The same line without the points that only sit along a straight stretch. */
+function straighten(line: Pt[]): Pt[] {
+  return line.filter((p, i) => {
+    const [a, b] = [line[i - 1], line[i + 1]];
+    return !a || !b || Math.abs((p[0] - a[0]) * (b[1] - a[1]) - (p[1] - a[1]) * (b[0] - a[0])) > 1e-6 * (1 + gap(a, b));
   });
 }
 
@@ -272,7 +281,8 @@ export function regions(shapes: Shape[], r: Raster, weight: number): Region[] {
   const names = shapes.map(crayonOf);
   const open = (i: number) => !wall[i] && top[i] >= 0 && !inks[top[i]];
   const { of, sizes } = label(W, H, open, (a, b) => names[top[a]] === names[top[b]]);
-  const d = distances(W, H, (i) => !open(i) || i < W || i >= W * (H - 1) || i % W === 0 || i % W === W - 1);
+  // Clear space ends at a line, at the edge of the picture and wherever the color changes.
+  const d = distances(W, H, (i) => !open(i) || i < W || i >= W * (H - 1) || i % W === 0 || i % W === W - 1 || of[i] !== of[i + 1] || of[i] !== of[i + W]);
   const best: Array<{ i: number; d: number }> = sizes.map(() => ({ i: -1, d: 0 }));
   for (let i = 0; i < W * H; i++) if (of[i] >= 0 && d[i] > best[of[i]].d) best[of[i]] = { i, d: d[i] };
   return best.filter((b) => b.i >= 0).map((b) => ({ x: ((b.i % W) - 0.5) / s, y: (Math.floor(b.i / W) - 0.5) / s, r: b.d / s, crayon: names[top[b.i]] }));

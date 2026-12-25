@@ -97,6 +97,9 @@ export function subjectOf(key: string): Subject {
   throw new Error(`No drawing called "${key}"`);
 }
 
+/** Whether the library has a drawing under this key. */
+export const isSubject = (key: string): boolean => key in CRITTERS || key in BIRDS || key in OBJECTS;
+
 /** All subjects of some themes, without repeats. Ornamental themes borrow flowers and cozy things. */
 export function subjectsOf(themes: Theme[]): Subject[] {
   const keys = [...new Set(themes.flatMap((t) => [...(t.objects ?? []), ...(t.critters ?? [])]))];
@@ -152,8 +155,13 @@ export function looksOf(key: string): Subject[] {
   return (CRITTERS[key].poses ?? ["sit"]).map((p) => ({ key: `${key}:${p}`, name: CRITTERS[key].name, draw: () => paint(drawCritter(CRITTERS[key], p), key) }));
 }
 
-/** `count` different pictures for a run of activities, from the themes first and related ones after that. `skip`: subjects an activity can't use. */
-export function cast(themes: Theme[], count: number, seed: number, skip: ReadonlySet<string> = new Set()): Subject[] {
+const themeKeys = (list: Theme[], skip: ReadonlySet<string>) => [...new Set(list.flatMap((t) => [...(t.critters ?? []), ...(t.objects ?? [])]))].filter((k) => !skip.has(k));
+
+/** How many different pictures the themes hold themselves, poses included. */
+export const castOnTheme = (themes: Theme[], skip: ReadonlySet<string> = new Set()): number => themeKeys(themes, skip).reduce((n, k) => n + Math.min(3, looksOf(k).length), 0);
+
+/** `count` different pictures for a run of activities, from the themes first and related ones after that. `skip`: subjects an activity can't use. `star` goes first. */
+export function cast(themes: Theme[], count: number, seed: number, skip: ReadonlySet<string> = new Set(), star?: string): Subject[] {
   const rng = createRng(seed);
   const out: Subject[] = [];
   const seen = new Set<string>();
@@ -165,10 +173,11 @@ export function cast(themes: Theme[], count: number, seed: number, skip: Readonl
     }
   };
   const rounds = (list: Theme[]) => {
-    const keys = [...new Set(list.flatMap((t) => [...(t.critters ?? []), ...(t.objects ?? [])]))].filter((k) => !skip.has(k)).map(looksOf);
+    const keys = themeKeys(list, skip).map(looksOf);
     // Each subject once before any comes back in another pose.
     for (let k = 0; k < 3; k++) add(keys.filter((l) => l[k]).map((l) => l[k]));
   };
+  if (star && isSubject(star) && !skip.has(star)) add(looksOf(star).slice(0, 1));
   rounds(themes);
   if (out.length < count) rounds([themeById("animals")!]);
   if (out.length < count) rounds(THEMES);
@@ -388,7 +397,10 @@ export function capacity(themes: Theme[], style: ColoringStyle): number {
   return entriesFor(themes, style, createRng(1)).length;
 }
 
-/** `count` different drawings for a book, in order. Never repeats one: asks for more than there are return what there is. */
-export function planDrawings(themes: Theme[], style: ColoringStyle, count: number, seed: number): Plan[] {
-  return entriesFor(themes, style, createRng(seed)).slice(0, count);
+/** `count` different drawings for a book, in order, opening with the `star` if it names one. Never repeats one: asks for more than there are return what there is. */
+export function planDrawings(themes: Theme[], style: ColoringStyle, count: number, seed: number, star?: string): Plan[] {
+  const all = entriesFor(themes, style, createRng(seed));
+  const at = star ? all.findIndex((e) => e.subject === star) : -1;
+  if (at > 0) all.unshift(...all.splice(at, 1));
+  return all.slice(0, count);
 }

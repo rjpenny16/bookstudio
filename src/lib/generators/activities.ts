@@ -6,7 +6,8 @@ import { boundsOf, geo, place, polyGeo, toD, type Geo, type Pt } from "@/lib/art
 import { fromOutline, outline, pickDots, rasterize, regions, visible } from "@/lib/art/raster";
 import { scenePage } from "@/lib/art/scene";
 import { area, box as boxGeo, fit, heart, ink, open, oval, poly, put, softStar, star, stroke, wave, type Shape } from "@/lib/art/shapes";
-import { capacity, cast, planDrawings, settingOf, STYLES, subjectOf, subjectsOf, themesOf, type ColoringStyle, type Subject } from "@/lib/art/themes";
+import { bouquetPage, mandalaPage } from "@/lib/art/ornate";
+import { capacity, cast, castOnTheme, isSubject, planDrawings, settingOf, STYLES, subjectOf, subjectsOf, themesOf, type ColoringStyle, type Subject } from "@/lib/art/themes";
 import type { Box } from "@/lib/kdp/geometry";
 import { path, rect, text } from "@/lib/schema/elements";
 import type { Element, Page } from "@/lib/schema/project";
@@ -28,6 +29,8 @@ interface Pictures {
   /** Theme ids from the art library ("ocean", "farm"). */
   themes: string[];
   count: number;
+  /** The subject to open with, so the first page is what the title promises. */
+  star?: string;
 }
 
 export type TraceSet = "lines" | "shapes" | "letters" | "numbers" | "words";
@@ -74,6 +77,16 @@ export function activityMax(cfg: ActivityConfig): number {
     default:
       return 120;
   }
+}
+
+/**
+ * Most items a config can make before it borrows subjects from other themes:
+ * a space book has about a dozen things to join up dot to dot, and after that
+ * come koalas.
+ */
+export function activityOnTheme(cfg: ActivityConfig): number {
+  const skip = { "dot-to-dot": NO_DOTS, "how-to-draw": NO_DRAW }[cfg.kind as string];
+  return cfg.kind === "dot-to-dot" || cfg.kind === "how-to-draw" || cfg.kind === "color-by-number" ? Math.min(activityMax(cfg), castOnTheme(themesOf(cfg.themes), skip)) : activityMax(cfg);
 }
 
 /** Items a config actually makes. */
@@ -137,7 +150,7 @@ function keyPages(ctx: Ctx, kind: ActivityKind, n: number, name: (i: number) => 
 function coloringPages(ctx: Ctx, cfg: Cfg<"coloring-pages">): Page[] {
   const st = STYLES[cfg.style];
   const b = full(ctx);
-  return planDrawings(themesOf(cfg.themes), cfg.style, activityCount(cfg), cfg.seed).flatMap((plan) => {
+  return planDrawings(themesOf(cfg.themes), cfg.style, activityCount(cfg), cfg.seed, cfg.star).flatMap((plan) => {
     const els: Element[] = [];
     const room = { ...b };
     if (plan.word) {
@@ -153,9 +166,9 @@ function coloringPages(ctx: Ctx, cfg: Cfg<"coloring-pages">): Page[] {
 }
 
 /** The pictures of one section. Sections that share a seed and number on from each other also share one run of pictures, so none comes back. */
-const run = (cfg: { themes: string[]; seed: number; startNumber?: number }, n: number, skip?: ReadonlySet<string>): Subject[] => {
+const run = (cfg: { themes: string[]; seed: number; startNumber?: number; star?: string }, n: number, skip?: ReadonlySet<string>): Subject[] => {
   const from = (cfg.startNumber ?? 1) - 1;
-  const all = cast(themesOf(cfg.themes), from + n, cfg.seed, skip);
+  const all = cast(themesOf(cfg.themes), from + n, cfg.seed, skip, cfg.star);
   return all.length >= from + n ? all.slice(from) : cast(themesOf(cfg.themes), n, cfg.seed + from, skip);
 };
 
@@ -252,19 +265,21 @@ function colorByNumberPages(ctx: Ctx, cfg: Cfg<"color-by-number">): Page[] {
     };
     const shapes = scene.shapes.filter((s) => s.fill !== "paper" || !small(s, 13)).map((s) => (s.fill === "paper" && crayonOf(s) === "Light blue" && small(s, 60) ? { ...s, color: CRAYONS.White } : s));
     const found = regions(shapes, rasterize(shapes, w, h, 1), 1.8).filter((g) => g.crayon !== "White" && g.crayon !== "Black");
+    // The smallest space that takes a number a child can read; anything smaller is left to them.
+    const least = 5.8;
     const used: Crayon[] = [];
-    for (const g of [...found].sort((x, y) => y.r - x.r)) if (!used.includes(g.crayon) && g.r >= 4.6) used.push(g.crayon);
+    for (const g of [...found].sort((x, y) => y.r - x.r)) if (!used.includes(g.crayon) && g.r >= least) used.push(g.crayon);
     const code = new Map(used.map((c, k) => [c, CODES[cfg.difficulty][k]]));
     const art = drawing({ w, h, shapes }, { x: b.x, y: head.y, width: w, height: h }, { weight: 1.8, name: sub.name });
     const nums = found.flatMap((g): Element[] => {
       const value = code.get(g.crayon);
-      if (value === undefined || g.r < 4.6) return [];
+      if (value === undefined || g.r < least) return [];
       let s = String(value);
-      let size = Math.min(17, Math.max(6.5, g.r * 1.15));
+      let size = Math.min(17, Math.max(8, g.r * 1.15));
       if (cfg.difficulty !== "easy") {
         const sum = question(rng, value, cfg.difficulty);
         const fitted = Math.min(15, (g.r * 1.9) / textWidth(sum, ctx.style.label, false, 1));
-        if (fitted >= 6.5) [s, size] = [sum, fitted];
+        if (fitted >= 7.5) [s, size] = [sum, fitted];
       }
       const tw = textWidth(s, ctx.style.label, false, size) + 6;
       return [text({ x: b.x + g.x - tw / 2, y: head.y + g.y - size * 0.6, width: tw, height: size * 1.13, text: s, fontSize: size, fontFamily: ctx.style.label, align: "center", lineHeight: 1, color: "#222222", name: "Color number" })];
@@ -557,7 +572,7 @@ const NO_DRAW = new Set(["bicycle", "castle", "sleigh", "snow-globe", "digger", 
 
 function howToDrawPages(ctx: Ctx, cfg: Cfg<"how-to-draw">): Page[] {
   const b = ctx.box;
-  return cast(themesOf(cfg.themes), activityCount(cfg), cfg.seed, NO_DRAW).flatMap((sub) => {
+  return cast(themesOf(cfg.themes), activityCount(cfg), cfg.seed, NO_DRAW, cfg.star).flatMap((sub) => {
     const S = 300;
     const shapes = fit(sub.draw(), 12, 12, S - 24, S - 24);
     const parts = visible(shapes, rasterize(shapes, S, S, 2));
@@ -658,6 +673,22 @@ const picture = (key: string, at: Box, weight = 1.7): Element => {
   return drawing({ w: 200, h: 200, shapes: fit(s.draw(), 6, 6, 188, 188) }, at, { weight, name: s.name });
 };
 
+/** Ornament a page can carry in place of a subject, for grown-up books. */
+export const ORNAMENTS = ["mandala", "bouquet"];
+
+/**
+ * The drawing on a title page, a divider or a closing page: a subject's key,
+ * or one of ORNAMENTS. Null for a key the library doesn't have.
+ */
+export function pagePicture(key: string, at: Box, weight = 2.2): Element | null {
+  if (key === "mandala") {
+    const s = Math.min(at.width, at.height);
+    return drawing(mandalaPage(createRng(11), s, s, 0.3), at, { weight: 1.1, name: "Mandala" });
+  }
+  if (key === "bouquet") return drawing(bouquetPage(createRng(4), at.width, at.height, 0.35), at, { weight: 1.1, name: "Bouquet" });
+  return isSubject(key) ? picture(key, at, weight) : null;
+}
+
 /** Rows filling the rest of a page: how many of height `cap` fit, and where each goes. */
 function rowsFrom(ctx: Ctx, y: number, cap: number, tails: boolean): number[] {
   const step = cap * (tails ? 1.72 : 1.42);
@@ -673,7 +704,7 @@ function letterPage(ctx: Ctx, i: number, only: "both" | "upper" | "lower"): Page
   const L = String.fromCharCode(65 + i);
   const l = L.toLowerCase();
   const show = only === "both" ? `${L}${l}` : only === "upper" ? L : l;
-  const head = top(ctx, only === "both" ? `Letter ${L}` : only === "upper" ? `Capital ${L}` : `Small ${l}`, `${L} is for ${word}`.replace("X is for Box", "X is at the end of Box"));
+  const head = top(ctx, only === "both" ? `Letter ${L}` : only === "upper" ? `Capital ${L}` : `Small ${l}`, (only === "lower" ? `${l} is for ${word.toLowerCase()}` : `${L} is for ${word}`).replace(/^x is for (box)$/i, `${show.slice(0, 1)} is at the end of $1`));
   const cap = Math.min(150, b.width * 0.26);
   const els = [...head.els];
   const gapped = only === "both" ? [L, l] : [show];
@@ -688,7 +719,7 @@ function letterPage(ctx: Ctx, i: number, only: "both" | "upper" | "lower"): Page
   const ys = rowsFrom(ctx, head.y + cap * (descends(show) ? 1.62 : 1.36), row, true);
   ys.forEach((y, k) => {
     const last = k === ys.length - 1;
-    const s = last ? writable(word) : only === "upper" ? L : only === "lower" ? l : k % 2 === 0 ? L : l;
+    const s = last ? writable(only === "lower" ? word.toLowerCase() : word) : only === "upper" ? L : only === "lower" ? l : k % 2 === 0 ? L : l;
     els.push(...traceRow(s, b.x, y, b.width, row, last || k < ys.length - 3 ? 0 : 99));
   });
   return page(ctx, "tracing", els, { label: only === "both" ? `Letter ${L}` : only === "upper" ? `Capital ${L}` : `Small ${l}` });

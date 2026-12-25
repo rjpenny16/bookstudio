@@ -1,3 +1,4 @@
+import { themesIn } from "@/lib/art/themes";
 import type { BookType, Project } from "@/lib/schema/project";
 
 /**
@@ -157,8 +158,44 @@ export interface GenreFacts {
   audience: string;
 }
 
+/**
+ * Colors that say what a picture book is about before the title is read: red
+ * for Christmas, green for dinosaurs, purple for space. Best first. Themes not
+ * listed (flowers, mandalas) keep their genre's own colors.
+ */
+const SUBJECT_PALETTES: Record<string, string[]> = {
+  ocean: ["lagoon", "ocean", "sky"],
+  dinosaurs: ["meadow", "harvest", "sunny"],
+  vehicles: ["royal", "holly", "sunny"],
+  space: ["grape", "midnight", "royal"],
+  unicorns: ["berry", "grape", "candy"],
+  food: ["candy", "berry", "sunny"],
+  christmas: ["holly", "forest", "royal"],
+  halloween: ["spooky", "harvest", "midnight"],
+  easter: ["meadow", "candy", "sky"],
+  valentine: ["berry", "holly", "candy"],
+  winter: ["royal", "lagoon", "sky"],
+  autumn: ["harvest", "forest", "plum"],
+  farm: ["holly", "meadow", "sunny"],
+  safari: ["harvest", "sunny", "meadow"],
+  woodland: ["forest", "harvest", "meadow"],
+  cats: ["berry", "grape", "lagoon"],
+  dogs: ["royal", "sunny", "lagoon"],
+  pets: ["lagoon", "sunny", "berry"],
+  birds: ["lagoon", "sky", "meadow"],
+  bugs: ["meadow", "sunny", "grape"],
+  cozy: ["harvest", "plum", "dusk"],
+};
+const PICTURE_GENRES: GenreId[] = ["coloring", "kids-coloring", "kids"];
+
 /** The profile for a book, from its type and what it is about. */
 export function genreOf(f: GenreFacts): GenreProfile {
+  const genre = baseGenre(f);
+  const own = PICTURE_GENRES.includes(genre.id) ? SUBJECT_PALETTES[themesIn(f.topic)[0]?.id ?? ""] : undefined;
+  return own ? { ...genre, palettes: [...new Set([...own, ...genre.palettes])] } : genre;
+}
+
+function baseGenre(f: GenreFacts): GenreProfile {
   const words = `${f.topic} ${f.audience}`;
   const puzzleLike = f.bookType === "puzzle" || f.bookType === "activity";
   if (f.bookType === "coloring") return KIDS.test(words) ? GENRES["kids-coloring"] : GENRES.coloring;

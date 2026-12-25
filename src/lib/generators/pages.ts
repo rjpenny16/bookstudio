@@ -4,12 +4,13 @@ import type { ArtifactProvenance, Asset, Element, Page, PrintSpec } from "@/lib/
 import { measureLines, textWidth } from "@/lib/render/metrics";
 import { approxMeasure, lineAdvance, textBlockHeight, wrapText } from "@/lib/render/textLayout";
 import { inToPt, newId } from "@/lib/util/ids";
-import { activityCount, activityPages, generateActivity, isActivity, isKeyed, type ActivityConfig } from "./activities";
+import { subjectsOf, themesOf, type Subject, type Theme } from "@/lib/art/themes";
+import { activityCount, activityPages, generateActivity, isActivity, isKeyed, pagePicture, type ActivityConfig } from "./activities";
 import { addDays, addMonths, monthGrid, monthLabel, parseStart, shortDate, startOfWeek, WEEKDAYS, WEEKDAYS_SHORT } from "./calendar";
 import { generateCrossword, normalizeAnswer, type Crossword, type CrosswordDifficulty } from "./crossword";
 import { generateCryptogram, type Cryptogram } from "./cryptogram";
 import { generateMaze, mazeSolutionPath, mazeWallsPath, type Maze } from "./maze";
-import { createRng, randInt, randomSeed } from "./rng";
+import { createRng, randInt, randomSeed, shuffle } from "./rng";
 import { cellText, fitSize, heading, headingBlock, INK, labelLine, LIGHT, ornamentElements, page, RULE, SANS, tag, type Ctx } from "./layout";
 import { scrambleWords, secretOrder } from "./scramble";
 import { CLASSIC_STYLE, isKidsGenre, LARGE_PRINT_MIN_PT, type InteriorStyle } from "./style";
@@ -53,9 +54,10 @@ export type GeneratorConfig =
   | { kind: "daily-planner"; count: number }
   | { kind: "habit-tracker"; count: number; habits: number }
   | { kind: "log"; count: number; title: string; columns: string[]; rows: number }
-  | { kind: "title-page"; title: string; subtitle: string; author: string }
-  | { kind: "belongs-to" }
-  | { kind: "text-page"; title: string; body: string; aiRunId?: string }
+  /** `picture`, here and below: a drawing from the art library (see `pagePicture`), for books of pictures. */
+  | { kind: "title-page"; title: string; subtitle: string; author: string; picture?: string }
+  | { kind: "belongs-to"; picture?: string }
+  | { kind: "text-page"; title: string; body: string; aiRunId?: string; picture?: string }
   /** Prose that flows over `pages` pages (a mystery's chapters), set as large as it fits. */
   | { kind: "story"; title: string; kicker?: string; body: string; pages: number; aiRunId?: string }
   /** A mystery's final deduction: one letter from each of several earlier clues spells where the proof is. `solved` fills it in for the answer key. */
@@ -73,6 +75,7 @@ export type GeneratorConfig =
       howTo?: string;
       /** An unnumbered blank page first, so the divider opens on a right-hand page. */
       blankBefore?: boolean;
+      picture?: string;
     }
   | { kind: "table-of-contents"; entries: { title: string; page: number }[] }
   | { kind: "monthly-calendar"; count: number; startDate: string }
@@ -87,7 +90,8 @@ export type GeneratorConfig =
       aiRunId?: string;
     } & PuzzleCommon)
   | ({ kind: "number-search"; count: number; size: number; difficulty: WordSearchDifficulty } & PuzzleCommon)
-  | ({ kind: "maze"; count: number; difficulty: "easy" | "medium" | "hard" } & PuzzleCommon)
+  /** `themes`: friends from the art library to lead through each maze (kids' books). */
+  | ({ kind: "maze"; count: number; difficulty: "easy" | "medium" | "hard"; themes?: string[] } & PuzzleCommon)
   /** `secret`: a word spelled by one shaded letter of each answer, top to bottom (mystery books). */
   | ({ kind: "word-scramble"; puzzles: { title: string; words: string[]; secret?: string }[]; difficulty?: "easy" | "medium" | "hard"; aiRunId?: string } & PuzzleCommon)
   | ({
@@ -370,7 +374,16 @@ function logPages(ctx: Ctx, count: number, title: string, columns: string[], row
 
 /* ------------------------------ front matter ----------------------------- */
 
-function titlePage(ctx: Ctx, title: string, subtitle: string, author: string): Page {
+/** A drawing centered in the room between two heights, or nothing when the room is too small for one. */
+function pictureBetween(ctx: Ctx, key: string | undefined, top: number, bottom: number): Element[] {
+  const b = ctx.box;
+  if (!key || bottom - top < 110) return [];
+  const width = b.width * 0.86;
+  const el = pagePicture(key, { x: b.x + (b.width - width) / 2, y: top, width, height: Math.min(bottom - top, width * 1.05) });
+  return el ? [el] : [];
+}
+
+function titlePage(ctx: Ctx, title: string, subtitle: string, author: string, picture?: string): Page {
   const b = ctx.box;
   const st = ctx.style;
   const { family, bold } = st.heading;
@@ -382,7 +395,8 @@ function titlePage(ctx: Ctx, title: string, subtitle: string, author: string): P
   const orn = Math.min(150, b.width * 0.45);
   const ornH = (orn * 24) / 120;
   const blockH = ornH + 24 + titleH + (subtitle ? 22 + subH : 0);
-  let y = b.y + Math.max(0, b.height * 0.4 - blockH / 2);
+  const authorY = b.y + b.height * (picture ? 0.95 : 0.82);
+  let y = b.y + (picture ? b.height * 0.03 : Math.max(0, b.height * 0.4 - blockH / 2));
   const o = ornamentElements(ctx, b.x + b.width / 2, y, orn);
   const els: Element[] = [...o.els];
   y += o.height + 24;
@@ -395,21 +409,22 @@ function titlePage(ctx: Ctx, title: string, subtitle: string, author: string): P
   }
   if (author) {
     const aSize = Math.max(st.sizes.small, 12);
-    els.push(text({ x: b.x, y: b.y + b.height * 0.82, width: b.width, height: aSize * 1.13, text: author, fontSize: aSize, fontFamily: st.label, align: "center", letterSpacing: 0.08, name: "Author" }));
+    els.push(text({ x: b.x, y: authorY, width: b.width, height: aSize * 1.13, text: author, fontSize: aSize, fontFamily: st.label, align: "center", letterSpacing: 0.08, name: "Author" }));
   }
+  els.push(...pictureBetween(ctx, picture, y + (subtitle ? subH : 0) + 30, authorY - 26));
   return page(ctx, "title-page", els, { hideNumber: true, label: "Title page" });
 }
 
-function belongsToPage(ctx: Ctx): Page {
+function belongsToPage(ctx: Ctx, picture?: string): Page {
   const b = ctx.box;
-  const y = b.y + b.height * 0.36;
+  const y = b.y + b.height * (picture ? 0.08 : 0.36);
   const o = ornamentElements(ctx, b.x + b.width / 2, y, Math.min(120, b.width * 0.4));
   const head = headingBlock(ctx, "This Book Belongs To", y + o.height + 18, Math.round(ctx.style.sizes.pageTitle * 1.2));
   const lineY = y + o.height + 18 + head.height + 64;
   return page(
     ctx,
     "belongs-to",
-    [...o.els, head.el, line({ x: b.x + b.width * 0.15, y: lineY, width: b.width * 0.7, height: 0, stroke: INK, strokeWidth: 0.8 })],
+    [...o.els, head.el, line({ x: b.x + b.width * 0.15, y: lineY, width: b.width * 0.7, height: 0, stroke: INK, strokeWidth: 0.8 }), ...pictureBetween(ctx, picture, lineY + 44, b.y + b.height)],
     { hideNumber: true, label: "Belongs to" },
   );
 }
@@ -425,7 +440,7 @@ function fitBody(body: string, family: string, width: number, height: number, ma
   return { size: min, height: Math.min(height, textBlockHeight(wrapText(body, width, approxMeasure(min)).length, min, lineHeight)) };
 }
 
-function textPage(ctx: Ctx, title: string, body: string, aiRunId?: string): Page {
+function textPage(ctx: Ctx, title: string, body: string, aiRunId?: string, picture?: string): Page {
   const b = ctx.box;
   const st = ctx.style;
   const els: Element[] = [];
@@ -443,7 +458,9 @@ function textPage(ctx: Ctx, title: string, body: string, aiRunId?: string): Page
     const fit = fitBody(clean, st.body, b.width, b.y + b.height - top, st.sizes.body, st.largePrint ? 13 : 9, lh);
     const el = text({ x: b.x, y: top, width: b.width, height: fit.height, text: clean, fontSize: fit.size, fontFamily: st.body, color: INK, align: "left", lineHeight: lh, name: "Body" });
     els.push(aiRunId ? tag(ctx, el, { origin: "ai-generated", runId: aiRunId }) : el);
+    top += fit.height;
   }
+  els.push(...pictureBetween(ctx, picture, top + 40, b.y + b.height - 10));
   return page(ctx, "text-page", els, { label: title.slice(0, 40) || "Text page" });
 }
 
@@ -622,6 +639,7 @@ interface DividerParts {
   detail?: string;
   howTo?: string;
   aiRunId?: string;
+  picture?: string;
 }
 
 function sectionDivider(ctx: Ctx, d: DividerParts): Page {
@@ -647,7 +665,7 @@ function sectionDivider(ctx: Ctx, d: DividerParts): Page {
   const orn = Math.min(150, b.width * 0.42);
   const ornH = (orn * 24) / 120;
   const total = (d.kicker ? kSize * 1.13 + 14 : 0) + ornH + 22 + tH + (subtitle ? 16 + sH : 0) + (d.detail ? 18 + dSize * 1.13 : 0) + (d.howTo ? 30 + howH : 0);
-  let y = b.y + Math.max(0, (b.height - total) * 0.42);
+  let y = b.y + (d.picture ? b.height * 0.05 : Math.max(0, (b.height - total) * 0.42));
 
   const els: Element[] = [];
   if (d.kicker) {
@@ -675,7 +693,9 @@ function sectionDivider(ctx: Ctx, d: DividerParts): Page {
     els.push(rect({ x: hx, y, width: howW, height: howH, fill: "#f2f2f2", stroke: null, strokeWidth: 0, cornerRadius: 8, name: "How to play box" }));
     els.push(text({ x: hx + 14, y: y + 12, width: howW - 28, height: howSize * 1.13, text: "How to play", fontSize: howSize, bold: true, fontFamily: st.label, color: INK }));
     els.push(text({ x: hx + 14, y: y + 12 + howSize * 1.6, width: howW - 28, height: howH - 24 - howSize * 1.6, text: d.howTo, fontSize: howSize, fontFamily: st.body, color: INK, lineHeight: 1.35, name: "How to play" }));
+    y += howH;
   }
+  els.push(...pictureBetween(ctx, d.picture, y + 34, b.y + b.height));
   return page(ctx, "section-divider", els, { hideNumber: true, label: d.title.slice(0, 40) });
 }
 
@@ -977,16 +997,30 @@ function mazeElements(m: Maze, x: number, y: number, cell: number, solution: boo
   return els;
 }
 
+const inSentence = (s: Subject) => (/^[A-Z][a-z]/.test(s.name) && !/^(Santa|Siamese)/.test(s.name) ? s.name.charAt(0).toLowerCase() + s.name.slice(1) : s.name);
+
+/** `count` different pairs of friends from the themes, going round them all before a pair could come back. */
+function pairs(themes: Theme[], count: number, seed: number): [Subject, Subject][] {
+  const all = shuffle(createRng(seed), subjectsOf(themes));
+  const n = all.length;
+  return Array.from({ length: count }, (_, i): [Subject, Subject] => [all[i % n], all[(i + 1 + (Math.floor(i / n) % (n - 1))) % n]]);
+}
+
 function mazePages(ctx: Ctx, cfg: Extract<GeneratorConfig, { kind: "maze" }>): Page[] {
   const b = ctx.box;
   const st = ctx.style;
   const ends = st.sizes.small;
   const title = headingBlock(ctx, "Maze 00", b.y);
-  const labelH = title.height + 12 + ends * 1.13 + 6;
   const first = cfg.startNumber ?? 1;
+  // With friends to lead through, each end keeps room for one, and a line under the title says who wants to find whom.
+  const friends = cfg.themes?.length ? pairs(themesOf(cfg.themes), first + cfg.count - 1, cfg.seed).slice(first - 1) : [];
+  const pic = friends.length ? 52 : 0;
+  const note = friends.length ? st.sizes.body * 1.2 + 6 : 0;
+  const labelH = title.height + 12 + note + Math.max(pic, ends * 1.13) + 6;
+  const footH = Math.max(pic, ends * 1.13) + 10;
   const cols = MAZE_SIZE[cfg.difficulty];
-  const cell = (b.width - 8) / cols;
-  const rows = Math.max(cols, Math.floor((b.height - labelH - ends * 1.13 - 10) / cell));
+  const cell = Math.min((b.width - 8) / cols, (b.height - labelH - footH) / cols);
+  const rows = Math.max(cols, Math.floor((b.height - labelH - footH) / cell + 1e-6));
   const mazes = Array.from({ length: cfg.count }, (_, i) => generateMaze(cols, rows, cfg.seed + i, cfg.difficulty));
   const pages: Page[] = !showPuzzles(cfg.part)
     ? []
@@ -996,16 +1030,33 @@ function mazePages(ctx: Ctx, cfg: Extract<GeneratorConfig, { kind: "maze" }>): P
         const y = b.y + labelH;
         // Centered on the opening's column, kept inside the page box.
         const lw = textWidth("FINISH", st.label, true, ends) + 8;
-        const labelX = (cellIndex: number) => Math.min(b.x + b.width - lw, Math.max(b.x, x + ((cellIndex % m.cols) + 0.5) * cell - lw / 2));
+        const middle = (cellIndex: number) => x + ((cellIndex % m.cols) + 0.5) * cell;
+        const pair = friends[i];
+        // The friend stands at the opening with the label beside it, on whichever side has room.
+        const picX = (cellIndex: number) => Math.min(b.x + b.width - pic, Math.max(b.x, middle(cellIndex) - pic / 2));
+        const labelX = (cellIndex: number) => {
+          if (!pair) return Math.min(b.x + b.width - lw, Math.max(b.x, middle(cellIndex) - lw / 2));
+          const right = picX(cellIndex) + pic + 4;
+          return right + lw <= b.x + b.width ? right : picX(cellIndex) - lw - 4;
+        };
+        const topY = y - Math.max(pic, ends * 1.13) - 4;
+        const footY = y + m.rows * cell + 4;
+        const at = (h: number) => (pic ? (pic - h) / 2 : 0);
         return page(
           ctx,
           "maze",
           [
             heading(ctx, `Maze ${first + i}`, b.y),
+            ...(pair
+              ? [
+                  text({ x: b.x, y: b.y + title.height + 5, width: b.width, height: st.sizes.body * 1.2, text: `Help the ${inSentence(pair[0])} find the ${inSentence(pair[1])}.`, fontSize: st.sizes.body, fontFamily: st.label, align: "center", color: "#333333", name: "Instructions" }),
+                  ...[pagePicture(pair[0].key, { x: picX(m.start), y: topY, width: pic, height: pic }, 1.1), pagePicture(pair[1].key, { x: picX(m.end), y: footY, width: pic, height: pic }, 1.1)].filter((e): e is Element => Boolean(e)),
+                ]
+              : []),
             // The labels sit over the entrance and under the exit, wherever along the edge they are.
-            text({ x: labelX(m.start), y: y - ends * 1.13 - 4, width: lw, height: ends * 1.13, text: "START", fontSize: ends, bold: true, fontFamily: st.label, align: "center" }),
+            text({ x: labelX(m.start), y: topY + at(ends * 1.13), width: lw, height: ends * 1.13, text: "START", fontSize: ends, bold: true, fontFamily: st.label, align: "center" }),
             ...mazeElements(m, x, y, cell, false),
-            text({ x: labelX(m.end), y: y + m.rows * cell + 4, width: lw, height: ends * 1.13, text: "FINISH", fontSize: ends, bold: true, fontFamily: st.label, align: "center" }),
+            text({ x: labelX(m.end), y: footY + at(ends * 1.13), width: lw, height: ends * 1.13, text: "FINISH", fontSize: ends, bold: true, fontFamily: st.label, align: "center" }),
           ],
           { generator: { kind: "maze", seed: m.seed, params: { cols, rows } } },
         );
@@ -1433,11 +1484,11 @@ export function generatePages(cfg: GeneratorConfig, opts: GenerateOptions): Page
     case "log":
       return logPages(ctx, cfg.count, cfg.title, cfg.columns, cfg.rows);
     case "title-page":
-      return [titlePage(ctx, cfg.title, cfg.subtitle, cfg.author)];
+      return [titlePage(ctx, cfg.title, cfg.subtitle, cfg.author, cfg.picture)];
     case "belongs-to":
-      return [belongsToPage(ctx)];
+      return [belongsToPage(ctx, cfg.picture)];
     case "text-page":
-      return [textPage(ctx, cfg.title, cfg.body, cfg.aiRunId)];
+      return [textPage(ctx, cfg.title, cfg.body, cfg.aiRunId, cfg.picture)];
     case "story":
       return storyPages(ctx, cfg);
     case "deduction":

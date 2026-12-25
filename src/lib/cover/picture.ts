@@ -31,7 +31,16 @@ export const pictureThemes = (p: CoverPicture | undefined, title: string): Theme
 const stem = (s: string) => s.toLowerCase().replace(/[^a-z]/g, "").replace(/(ies|y|s)$/, "");
 
 /** The book's subjects, stars first: what the topic names, then what the theme is best known for. */
-export function stars(themes: Theme[], topic: string): Subject[] {
+export const stars = (themes: Theme[], topic: string): Subject[] => ranked(themes, topic).map((x) => x.s);
+
+/** Who may go on the front: the subjects the topic names ("Fox Coloring Book"), or the theme's three best known. */
+export function leads(themes: Theme[], topic: string): Subject[] {
+  const all = ranked(themes, topic);
+  const named = all.filter((x) => x.r < 0);
+  return (named.length ? named : all.slice(0, 3)).map((x) => x.s);
+}
+
+function ranked(themes: Theme[], topic: string): { s: Subject; r: number }[] {
   const words = topic.split(/\s+/).map(stem).filter((w) => w.length > 2);
   const known = themes.map((t) => t.examples.split(/,| and /).map(stem));
   const rank = (s: Subject) => {
@@ -42,8 +51,7 @@ export function stars(themes: Theme[], topic: string): Subject[] {
   };
   return subjectsOf(themes)
     .map((s, i) => ({ s, r: rank(s), i }))
-    .sort((a, b) => a.r - b.r || a.i - b.i)
-    .map((x) => x.s);
+    .sort((a, b) => a.r - b.r || a.i - b.i);
 }
 
 /** Colors for ornament on a cover: a warm, rich set that holds together on any background. */

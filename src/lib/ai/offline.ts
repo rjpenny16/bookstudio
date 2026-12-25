@@ -9,6 +9,7 @@ import { AFFIRMATION_BANK, PROMPT_GROUPS, SAYING_BANK, THEME_BANK } from "./offl
 import { CLUE_BANK } from "./offlineClues";
 import { mysteryByTitle, offlineMystery } from "./offlineMysteries";
 import { AFFIRMATION_TOPICS, PROMPT_TOPICS, type Orientation } from "./offlineTopics";
+import { topicWordLists } from "./offlineWords";
 import type { TaskInput, TaskName, TaskOutput } from "./tasks";
 
 /**
@@ -342,20 +343,24 @@ export function offlineTask<T extends TaskName>(task: T, input: TaskInput<T>): T
       const names = Object.keys(THEME_BANK);
       const match = names.find((n) => i.topic.toLowerCase().includes(n.toLowerCase().replace(/s$/, "")));
       const start = match ? names.indexOf(match) : hash(i.topic) % names.length;
+      const general = names.map((_, k) => names[(start + k) % names.length]).map((title) => ({ title, words: THEME_BANK[title] }));
       const avoid = new Set((i.avoid ?? []).map((t) => t.trim().toLowerCase()));
-      // Later rounds through the themes take a different window of each theme's words,
+      // Later rounds through the lists take a different window of each one's words,
       // stepping by more than half a list so no two puzzles share most of their words.
       const step = Math.floor(i.wordsPerPuzzle / 2) + 1;
       const puzzles: { title: string; words: string[] }[] = [];
-      for (let k = 0; puzzles.length < i.count && k < names.length * 6; k++) {
-        const name = names[(start + k) % names.length];
-        const round = Math.floor(k / names.length);
-        const words = THEME_BANK[name].filter((w) => w.length <= i.maxLength);
-        if (round >= Math.floor(words.length / step)) continue;
-        const title = round ? `${name} ${round + 1}` : name;
-        if (avoid.has(title.toLowerCase())) continue;
-        const offset = round * step;
-        puzzles.push({ title, words: Array.from({ length: Math.min(i.wordsPerPuzzle, words.length) }, (_, n) => words[(offset + n) % words.length]) });
+      // The book's own subject first, for as many rounds as its lists last, then the general lists.
+      for (const lists of [topicWordLists(i.topic), general]) {
+        for (let k = 0; puzzles.length < i.count && k < lists.length * 6; k++) {
+          const list = lists[k % lists.length];
+          const round = Math.floor(k / lists.length);
+          const words = list.words.filter((w) => w.length <= i.maxLength);
+          if (round >= Math.floor(words.length / step)) continue;
+          const title = round ? `${list.title} ${round + 1}` : list.title;
+          if (avoid.has(title.toLowerCase()) || puzzles.some((p) => p.title === title)) continue;
+          const offset = round * step;
+          puzzles.push({ title, words: Array.from({ length: Math.min(i.wordsPerPuzzle, words.length) }, (_, n) => words[(offset + n) % words.length]) });
+        }
       }
       return { puzzles } as TaskOutput<T>;
     }

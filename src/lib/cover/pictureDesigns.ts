@@ -14,7 +14,7 @@ import { legibleOn, mixHex } from "@/lib/util/color";
 import { pathIn, star } from "./decor";
 import { backCover, balanceElement, estLines, face, fitFontSize, spineText } from "./layout";
 import { lockup, type Lockup } from "./lockup";
-import { JEWEL, pictureThemes, stars } from "./picture";
+import { JEWEL, pictureThemes, leads, stars } from "./picture";
 import type { CoverInput } from "./templates";
 
 /**
@@ -32,6 +32,7 @@ const front = (cg: CoverGeometry): Box => ({ x: cg.front.x, y: 0, width: cg.widt
 const seedOf = (input: CoverInput) => (input.seed ?? input.title.length) * 7919 + 17;
 const themesFrom = (input: CoverInput): Theme[] => pictureThemes(input.picture, input.title);
 const starsOf = (input: CoverInput) => stars(themesFrom(input), input.picture?.topic ?? input.title);
+const leadsOf = (input: CoverInput) => leads(themesFrom(input), input.picture?.topic ?? input.title);
 
 /** The title and subtitle, stacked from `y`, with the height they take. */
 function heading(input: CoverInput, b: Box, o: { max: number; maxH: number; color: string; soft: string; family?: string }): { elements: Element[]; height: number; title: Lockup } {
@@ -100,8 +101,8 @@ const storybook: Design = (input, cg) => {
   const color = legibleOn(p.bg, p.fg, [p.accent]);
   const head = heading(input, { ...f, y: f.y + 6 }, { max: 110, maxH: f.height * 0.34, color, soft: legibleOn(p.bg, p.accent, [p.fg], 4.5) });
   const bandH = f.y + 6 + head.height + 26;
-  const cast = starsOf(input);
-  const hero = cast[randInt(rng, 0, Math.min(2, cast.length - 1))];
+  const cast = leadsOf(input);
+  const hero = cast[randInt(rng, 0, cast.length - 1)];
   const len = b.width / 5;
   const edge = (y: number, fill: string): Shape => ({ ...area(floor(wave(-10, b.width + 10, y, len, 9), -10), "sky", 0), color: fill });
   const top = (bandH - 10) / b.height;
@@ -151,8 +152,8 @@ const halfColored: Design = (input, cg) => {
   let art: Art;
   if (detailed) art = planDrawings(themes, "detailed", 1, seed)[0].draw(inner.width, inner.height);
   else {
-    const cast = starsOf(input);
-    const hero = cast.length ? cast[randInt(rng, 0, Math.min(2, cast.length - 1))] : null;
+    const cast = leadsOf(input);
+    const hero = cast.length ? cast[randInt(rng, 0, cast.length - 1)] : null;
     art = hero ? scenePage(rng, inner.width, inner.height, hero.draw(), { setting: settingOf(hero.key, themes), busy: 0.6 }) : planDrawings(themes, "kids", 1, seed)[0].draw(inner.width, inner.height);
   }
   const [w, h] = [art.w, art.h];

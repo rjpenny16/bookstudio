@@ -4,7 +4,7 @@ import type { FormatKind, Project } from "@/lib/schema/project";
 import { hardcoverAvailability, printCostUsd, royaltyUsd } from "./geometry";
 import { charm } from "./pricing";
 import { nextOpenWeek, weekLabel, type EditionRef } from "./quota";
-import { MOSTLY_BLANK_TYPES } from "./rules-ebook";
+import { HANDS_ON_TYPES, MOSTLY_BLANK_TYPES } from "./rules-ebook";
 
 /** Which formats a newly finished book is published in, and whether to plan them at all. */
 export interface AutoPlanSettings {
@@ -42,7 +42,7 @@ export function hardcoverStartPrice(p: Project): number {
 /**
  * Turn on the chosen formats for a newly finished book and plan each into the earliest
  * week with a free KDP slot for that format. Formats the book can't be (a trim KDP doesn't
- * print in hardcover, a mostly blank book as an eBook) are skipped with the reason.
+ * print in hardcover, a mostly blank or coloring book as an eBook) are skipped with the reason.
  * Prices are filled in only where none is set, and editions already planned or on KDP
  * are left alone. Doesn't change its input.
  */
@@ -63,6 +63,10 @@ export function planNewBook(project: Project, others: EditionRef[], settings: Au
     }
     if (kind === "ebook" && MOSTLY_BLANK_TYPES.includes(p.bookType) && !editionOf(p, kind).enabled) {
       skipped.push({ kind, reason: "mostly blank books make poor eBooks" });
+      continue;
+    }
+    if (kind === "ebook" && HANDS_ON_TYPES.includes(p.bookType) && !editionOf(p, kind).enabled) {
+      skipped.push({ kind, reason: "readers can't color or write in a Kindle eBook" });
       continue;
     }
     const e = editionDraft(p, kind);

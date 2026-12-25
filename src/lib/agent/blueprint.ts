@@ -7,7 +7,7 @@ import { findTrim } from "@/lib/kdp/geometry";
 import type { SectionInput } from "@/lib/schema/factory";
 import { wordSearchMaxLength } from "@/lib/quality/content";
 import { isLowContent, type BookType } from "@/lib/schema/project";
-import { ART_KINDS, isArtKind, pagesEach, pictureCap, pictureConfig, pictureSpec, wholeRuns, type PictureSpec } from "./pictures";
+import { ART_KINDS, isArtKind, isForKids, onThemeCap, pagePictures, pagesEach, pictureCap, pictureConfig, pictureSpec, sectionThemes, wholeRuns, type PictureSpec } from "./pictures";
 import { recipeBlueprint } from "./recipes";
 
 /**
@@ -311,7 +311,14 @@ export function planSections(bp: BlueprintOutput, input: PlanInput): PlannedSect
   const trim = findTrim(input.trimId);
   const sizing: Sizing = { largePrint: bp.largePrint, wideTrim: (trim?.widthIn ?? 6) >= 7.5 };
   const pictures = bp.sections.map((s): PictureSpec | null => (isArtKind(s.kind) ? pictureSpec({ ...s, kind: s.kind, difficulty: capDifficulty(s.difficulty) }, input) : null));
-  const capOf = (i: number) => (pictures[i] ? pictureCap(pictures[i]) : KIND_CAP[bp.sections[i].kind]);
+  const kidsMazes = ["puzzle", "activity"].includes(input.bookType) && isForKids(`${input.topic} ${input.audience}`) ? sectionThemes("", input.topic, input.audience).filter((t) => !t.ornate).map((t) => t.id) : [];
+  // A mixed book first holds each picture section to the theme's own subjects (sections of one kind share them) and lets the others take the pages.
+  let onTheme = bp.sections.length > 1;
+  const capOf = (i: number) => {
+    const p = pictures[i];
+    if (!p) return KIND_CAP[bp.sections[i].kind];
+    return onTheme ? Math.min(pictureCap(p), Math.max(4, Math.floor(onThemeCap(p) / bp.sections.filter((s) => s.kind === p.kind).length))) : pictureCap(p);
+  };
 
   // Shares → page budgets, honouring per-kind caps and redistributing the excess.
   // An alphabet or a run of numbers is set first, whole; the rest share what's left.
@@ -323,18 +330,28 @@ export function planSections(bp: BlueprintOutput, input: PlanInput): PlannedSect
   const left = Math.max(0, budget - whole.reduce((a, b) => a + b, 0));
   const leftShare = bp.sections.reduce((n, s, i) => n + (whole[i] ? 0 : s.sharePercent), 0) || 1;
   const budgets = bp.sections.map((s, i) => whole[i] || Math.max(2, Math.floor((left * s.sharePercent) / leftShare)));
-  for (let pass = 0; pass < 3; pass++) {
-    let excess = 0;
-    bp.sections.forEach((_, i) => {
-      const cap = capOf(i);
-      if (cap && budgets[i] > cap) {
-        excess += budgets[i] - cap;
-        budgets[i] = cap;
-      }
-    });
-    const open = bp.sections.map((s, i) => i).filter((i) => !whole[i] && (!capOf(i) || budgets[i] < capOf(i)!));
-    if (!excess || !open.length) break;
-    open.forEach((i, k) => (budgets[i] += Math.floor(excess / open.length) + (k < excess % open.length ? 1 : 0)));
+  const settle = (spare: number) => {
+    for (let pass = 0; pass < 3; pass++) {
+      let excess = pass ? 0 : spare;
+      bp.sections.forEach((_, i) => {
+        const cap = capOf(i);
+        if (cap && budgets[i] > cap) {
+          excess += budgets[i] - cap;
+          budgets[i] = cap;
+        }
+      });
+      const open = bp.sections.map((s, i) => i).filter((i) => !whole[i] && (!capOf(i) || budgets[i] < capOf(i)!));
+      if (!excess) return 0;
+      if (!open.length) return excess;
+      open.forEach((i, k) => (budgets[i] += Math.floor(excess / open.length) + (k < excess % open.length ? 1 : 0)));
+    }
+    return 0;
+  };
+  const unplaced = settle(0);
+  // Nowhere left for some pages: now sections may borrow from related themes.
+  if (onTheme) {
+    onTheme = false;
+    if (unplaced) settle(unplaced);
   }
 
   // With dividers, an odd-length section keeps the next divider on a right-hand page without a blank page (divider + section = even).
@@ -364,7 +381,8 @@ export function planSections(bp: BlueprintOutput, input: PlanInput): PlannedSect
     if (PUZZLE_KINDS.includes(s.kind)) {
       let n = fitPuzzles((k) => puzzleConfig(s.kind, k, s.difficulty, sizing), budgets[i]);
       while (odd && n > 1 && estimatePageCount(withPart(puzzleConfig(s.kind, n, s.difficulty, sizing), "puzzles")) % 2 === 0) n--;
-      const config = puzzleConfig(s.kind, n, s.difficulty, sizing);
+      const plain = puzzleConfig(s.kind, n, s.difficulty, sizing);
+      const config: GeneratorConfig = plain.kind === "maze" && kidsMazes.length ? { ...plain, themes: kidsMazes } : plain;
       return { label: s.title, subtitle: s.subtitle, kind: s.kind, config, content: puzzleContent(config, theme, capDifficulty(s.difficulty)) };
     }
     const config = lowContentConfig(s.kind, budgets[i], bp, s.title);
@@ -393,9 +411,16 @@ export function assembleBook(bp: BlueprintOutput, sections: PlannedSection[], in
   const target = clampPageTarget(input.pageTarget);
   const fixed = frontBackCounts(bp, input.bookType);
   const runId = input.blueprintRunId;
-  const front: SectionInput[] = [{ label: "Title page", role: "front", config: { kind: "title-page", title: input.title, subtitle: input.subtitle, author: input.author } }];
-  if (wantsName(bp, input.bookType)) front.push({ label: "Belongs to", role: "front", config: { kind: "belongs-to" } });
-  if (bp.howToUse.body.trim()) front.push({ label: bp.howToUse.title || "How to use", role: "front", config: { kind: "text-page", title: bp.howToUse.title, body: bp.howToUse.body, aiRunId: runId } });
+  // Children's books and books of pictures get a drawing on their own pages too: the star of the cover first, then the others in turn.
+  const drawings = pagePictures(
+    input,
+    bp.sections.flatMap((s) => (isArtKind(s.kind) ? [pictureSpec({ ...s, kind: s.kind, difficulty: capDifficulty(s.difficulty) }, input)] : [])),
+  );
+  let drawnPages = 0;
+  const picture = () => (drawings.length ? { picture: drawings[drawnPages++ % drawings.length] } : {});
+  const front: SectionInput[] = [{ label: "Title page", role: "front", config: { kind: "title-page", title: input.title, subtitle: input.subtitle, author: input.author, ...picture() } }];
+  if (wantsName(bp, input.bookType)) front.push({ label: "Belongs to", role: "front", config: { kind: "belongs-to", ...picture() } });
+  if (bp.howToUse.body.trim()) front.push({ label: bp.howToUse.title || "How to use", role: "front", config: { kind: "text-page", title: bp.howToUse.title, body: bp.howToUse.body, aiRunId: runId, ...picture() } });
   const tocIndex = fixed.toc ? front.push({ label: "Contents", role: "front", config: { kind: "table-of-contents", entries: [] } }) - 1 : -1;
 
   // Body, with puzzle numbering continuing across sections of the same kind.
@@ -426,7 +451,7 @@ export function assembleBook(bp: BlueprintOutput, sections: PlannedSection[], in
       items.push({
         label: `${s.label}: divider`,
         role: "body",
-        config: { kind: "section-divider", title: s.label, subtitle: s.subtitle, aiRunId: runId, kicker: `Part ${body.length + 1}`, ...(detail ? { detail } : {}), ...(howTo ? { howTo } : {}) },
+        config: { kind: "section-divider", title: s.label, subtitle: s.subtitle, aiRunId: runId, kicker: `Part ${body.length + 1}`, ...(detail ? { detail } : {}), ...(howTo ? { howTo } : {}), ...picture() },
       });
     }
     items.push({ label: s.label, role: "body", config });
@@ -434,10 +459,10 @@ export function assembleBook(bp: BlueprintOutput, sections: PlannedSection[], in
   }
 
   const back: SectionInput[] = [];
-  if (keys.length) back.push({ label: "Answer key", role: "back", config: { kind: "section-divider", title: "Answer Key", subtitle: "", detail: "Solutions to every puzzle, in order" } }, ...keys);
+  if (keys.length) back.push({ label: "Answer key", role: "back", config: { kind: "section-divider", title: "Answer Key", subtitle: "", detail: "Solutions to every puzzle, in order", ...picture() } }, ...keys);
   // Somewhere to try pencils and markers before they touch a drawing.
   if (input.bookType === "coloring") back.push({ label: "Color test page", role: "back", config: { kind: "color-test", count: 1 } });
-  const closing: SectionInput[] = bp.closing.body.trim() ? [{ label: bp.closing.title || "Closing", role: "back", config: { kind: "text-page", title: bp.closing.title, body: bp.closing.body, aiRunId: runId } }] : [];
+  const closing: SectionInput[] = bp.closing.body.trim() ? [{ label: bp.closing.title || "Closing", role: "back", config: { kind: "text-page", title: bp.closing.title, body: bp.closing.body, aiRunId: runId, ...picture() } }] : [];
 
   const count = (list: SectionInput[]) => list.reduce((t, s) => t + estimatePageCount("config" in s ? s.config : s), 0);
   // Dividers open on a right-hand (odd) page, the way printed books start a part; one that wouldn't gets a blank left-hand page first.

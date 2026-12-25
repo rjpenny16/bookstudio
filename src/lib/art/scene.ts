@@ -184,7 +184,7 @@ function build(setting: Setting, rng: Rng, w: number, h: number, keep: Keep, bus
       at(front, w * 0.16, h * 1.01, seaweed(rnd(rng, 100, 140) * u, -1));
       at(front, w * 0.93, h * 1.0, rng() < 0.5 ? seaweed(180 * u, -1) : coral(150 * u));
       at(front, w * 0.8, h * 1.005, coral(92 * u));
-      at(front, w * rnd(rng, 0.3, 0.42), h * 0.975, rng() < 0.5 ? shell(52 * u) : put([area(softStar(0, 0, 84), "accent"), ...[0, 72, 144, 216, 288].map((a) => area(oval(46 * Math.sin(rad(a)), -46 * Math.cos(rad(a)), 9), "light", 0.8))], 0, -22 * u, 0.32 * u));
+      at(front, w * rnd(rng, 0.24, 0.3), h * 0.975, rng() < 0.5 ? shell(52 * u) : put([area(softStar(0, 0, 84), "accent"), ...[0, 72, 144, 216, 288].map((a) => area(oval(46 * Math.sin(rad(a)), -46 * Math.cos(rad(a)), 9), "light", 0.8))], 0, -22 * u, 0.32 * u));
       break;
     }
     case "sea": {

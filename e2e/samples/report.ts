@@ -30,6 +30,11 @@ export interface SampleBook {
 
 /** One book per genre the autopilot is most often asked for. Built offline, so no keys are needed and runs are comparable. */
 export const SAMPLE_BOOKS: SampleBook[] = [
+  { id: "ocean-coloring", topic: "Ocean animals coloring book", audience: "Kids ages 4 to 8", bookType: "coloring", trimId: "8.5x11", pageTarget: 90 },
+  { id: "floral-coloring", topic: "Mandala and flowers coloring book", audience: "Adults who color to relax", bookType: "coloring", trimId: "8.5x11", pageTarget: 100 },
+  { id: "space-activity", topic: "Outer space activity book", audience: "Kids ages 4 to 8", bookType: "activity", trimId: "8.5x11", pageTarget: 90 },
+  { id: "letter-tracing", topic: "Alphabet and number tracing workbook", audience: "Preschoolers ages 3 to 5", bookType: "activity", trimId: "8.5x11", pageTarget: 110 },
+  { id: "farm-color-by-number", topic: "Farm animals color by number", audience: "Kids ages 5 to 8", bookType: "coloring", trimId: "8.5x11", pageTarget: 70 },
   { id: "seniors-sudoku", topic: "Large print sudoku puzzles for seniors", audience: "Seniors who want easy-to-read puzzles", bookType: "puzzle", trimId: "8.5x11", pageTarget: 120 },
   { id: "kids-activity", topic: "Mazes and word puzzles for kids", audience: "Kids ages 6 to 9", bookType: "activity", trimId: "8.5x11", pageTarget: 100 },
   { id: "word-search", topic: "Word search puzzles about national parks", audience: "Adult puzzle fans", bookType: "puzzle", trimId: "6x9", pageTarget: 120 },
@@ -50,7 +55,11 @@ export function pickSpreads(project: Project): Spread[] {
   const wanted: { index: number; label: string }[] = [{ index: 0, label: "Opening" }];
   for (const s of project.interior.sections) {
     const i = pages.findIndex((p) => p.sectionId === s.id);
-    if (i >= 0 && (s.role === "body" || (s.role === "back" && "part" in s.config && s.config.part === "solutions"))) wanted.push({ index: i, label: s.label });
+    if (i < 0 || !(s.role === "body" || (s.role === "back" && "part" in s.config && s.config.part === "solutions"))) continue;
+    wanted.push({ index: i, label: s.label });
+    // A long section of pictures shows more than its opening: a look at 1/4, 1/2 and 3/4 of the way through.
+    const n = pages.filter((p) => p.sectionId === s.id).length;
+    if (s.role === "body" && n >= 40) for (const at of [0.25, 0.5, 0.75]) wanted.push({ index: i + Math.floor(n * at), label: s.label });
   }
   wanted.push({ index: last, label: "Closing" });
   const out: Spread[] = [];

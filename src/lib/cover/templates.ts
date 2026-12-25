@@ -51,6 +51,9 @@ export const PALETTES: Palette[] = [
   { id: "grape", name: "Grape", bg: "#5a2ca0", fg: "#ffffff", accent: "#ffd23f", muted: "#ebdfff" },
   { id: "meadow", name: "Meadow", bg: "#1f7a3d", fg: "#ffffff", accent: "#ffe14d", muted: "#dcf5e3" },
   { id: "slate", name: "Slate", bg: "#2f4354", fg: "#ffffff", accent: "#f2c230", muted: "#d6dde4" },
+  { id: "holly", name: "Holly", bg: "#a8202c", fg: "#ffffff", accent: "#ffd966", muted: "#ffe1e1" },
+  { id: "harvest", name: "Harvest", bg: "#b5470f", fg: "#ffffff", accent: "#ffe08a", muted: "#ffe9d6" },
+  { id: "spooky", name: "Spooky", bg: "#32184f", fg: "#ffffff", accent: "#ff9b3d", muted: "#e6d9f7" },
 ];
 
 /** Shelf a design is filed under in the template library. */
