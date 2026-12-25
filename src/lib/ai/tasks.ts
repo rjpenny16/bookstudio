@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { THEMES } from "@/lib/art/themes";
 import { genreOf } from "@/lib/cover/genres";
 
 /**
@@ -20,6 +21,15 @@ export const GENERATOR_CHOICES = [
   "sudoku",
   "word-search",
   "maze",
+  "coloring-pages",
+  "color-by-number",
+  "dot-to-dot",
+  "i-spy",
+  "spot-difference",
+  "shadow-match",
+  "how-to-draw",
+  "tracing",
+  "scissors",
 ] as const;
 
 /** Section kinds the planner can use. "free-write" is plain lined pages. */
@@ -41,12 +51,21 @@ export const SECTION_KINDS = [
   "word-scramble",
   "cryptogram",
   "crossword",
+  "coloring-pages",
+  "color-by-number",
+  "dot-to-dot",
+  "i-spy",
+  "spot-difference",
+  "shadow-match",
+  "how-to-draw",
+  "tracing",
+  "scissors",
 ] as const;
 export type SectionKind = (typeof SECTION_KINDS)[number];
 
 // Kept in step with COVER_TEMPLATES and PALETTES in lib/cover/templates (a test checks it).
-export const TEMPLATE_CHOICES = ["band", "framed", "geometric", "minimal", "playful", "puzzle", "color-blocks", "botanical", "spiral", "starburst", "series", "kids-bold", "rainbow", "label"] as const;
-export const PALETTE_CHOICES = ["midnight", "sage", "blush", "ocean", "sunny", "forest", "charcoal", "cream", "lavender", "terracotta", "mint", "plum", "newsprint", "royal", "candy", "sky", "linen", "dusk", "ivory-gold", "kraft", "slate"] as const;
+export const TEMPLATE_CHOICES = ["half-colored", "storybook", "stickers", "in-bloom", "centerpiece", "band", "framed", "geometric", "minimal", "playful", "puzzle", "color-blocks", "botanical", "spiral", "starburst", "series", "kids-bold", "rainbow", "label"] as const;
+export const PALETTE_CHOICES = ["midnight", "sage", "blush", "ocean", "sunny", "forest", "charcoal", "cream", "lavender", "terracotta", "mint", "plum", "newsprint", "royal", "candy", "sky", "linen", "dusk", "ivory-gold", "kraft", "berry", "lagoon", "grape", "meadow", "slate"] as const;
 
 /** The genre's proven templates and palettes, so the model starts from what sells in this niche. */
 function genreHint(i: { bookType: string; topic: string; audience: string }): string {
@@ -712,7 +731,7 @@ export function taskPrompt<T extends TaskName>(task: T, input: TaskInput<T>): st
 - titleIdeas: 5 distinct, memorable working titles under 60 characters that a buyer would search for or remember; title case; no subtitle stuffed into the title, no repeated words. They are provisional: the final title is chosen once the book's content is written.
 - subtitle: names the audience and the main benefit, under 120 characters.
 - keywordIdeas: 10 phrases real buyers type into Amazon, each a different angle (audience, occasion, use case, format, problem solved).
-- Pick the generator that best fits the book type and topic, a realistic page target (puzzle books 100-160, journals and planners 100-200, notebooks 100-150, murder mysteries 60-100), and the cover template and palette that suit the audience and genre conventions.\n${TEMPLATE_GUIDE}\n${genreHint(input as z.infer<typeof BriefInput>)}
+- Pick the generator that best fits the book type and topic, a realistic page target (puzzle books 100-160, journals and planners 100-200, notebooks 100-150, coloring books 60-110, kids' activity books 80-120, murder mysteries 60-100), and the cover template and palette that suit the audience and genre conventions.\n${TEMPLATE_GUIDE}\n${genreHint(input as z.infer<typeof BriefInput>)}
 - risks: concrete risks to check (trademarks in the topic, crowded niches, policy issues, content that needs care for this audience). Say "none found" rather than inventing risks.`;
     case "blueprint":
       return `Plan the interior of this KDP paperback as an ordered list of sections.\n\n${data}\n\nSection kinds:
@@ -723,9 +742,15 @@ export function taskPrompt<T extends TaskName>(task: T, input: TaskInput<T>): st
 - log: a table with your logColumns, for record keeping
 - dot-grid, graph: blank grids
 - sudoku, word-search, number-search, maze, word-scramble, cryptogram, crossword: puzzles with answer keys at the back (crossword: themed criss-cross crosswords with written clues)
+- coloring-pages: ready-drawn line art, one drawing a page. color-by-number: a picture with a color key (easy = numbers, medium = addition, hard = times tables)
+- dot-to-dot, i-spy (count the pictures), spot-difference, shadow-match: picture puzzles with answers at the back
+- how-to-draw: step-by-step drawings, each with a page to practice on. scissors: lines, shapes and pictures to cut out
+- tracing: put what is traced in the title: letters, numbers, shapes, lines or words
+
+The picture kinds are drawn from a built-in library. Name one of its subjects in the section's theme: ${THEMES.map((t) => t.label.toLowerCase()).join(", ")}.
 
 Rules:
-- Notebooks, journals, planners and log books use only the non-puzzle kinds. Puzzle and activity books use puzzle kinds.
+- Notebooks, journals, planners and log books use only the writing and planner kinds. Puzzle books use puzzle kinds. Activity books use puzzle and picture kinds. Coloring books use coloring-pages and color-by-number: usually one section, or one per clearly different subject.
 - Build a book a buyer would rate highly: variety where it helps, and for puzzle books a difficulty ramp (easy sections first). A single-kind book is fine when the topic asks for it (e.g. "sudoku"), but split it into difficulty sections.
 - Give every section its own theme, distinct from the others, so the prompts, word lists and sayings written for one section never overlap with another's. Make themes specific (e.g. "small wins on a hard shift", not "gratitude").
 - Kids' books: easy and medium only, no cryptograms or hard sudoku. Seniors or large print: set largePrint.

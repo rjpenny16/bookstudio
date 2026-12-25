@@ -334,20 +334,27 @@ export interface SceneOptions {
   friend?: Shape[];
   mirrored?: boolean;
   frame?: boolean;
+  /** Where the subject goes, as shares of the page; without it the subject fills the middle. */
+  room?: { x: number; y: number; w: number; h: number };
+  /** Drawn over the scenery and behind the subject (a cover's title band, which the subject pops out of). */
+  behind?: Shape[];
 }
 
 /** One big subject, in its setting. */
 export function scenePage(rng: Rng, w: number, h: number, subject: Shape[], opts: SceneOptions): Art {
-  const { setting, busy, friend, mirrored, frame = true } = opts;
+  const { setting, busy, friend, mirrored, frame = true, room: given, behind: band = [] } = opts;
   const face = mirrored ? mirrorX(subject, 0) : subject;
   if (!setting) return { w, h, shapes: fit(face, w * 0.05, h * 0.05, w * 0.9, h * 0.9) };
   const floats = FLOATING.includes(setting);
   const sb = shapeBounds(face);
   const aspect = (sb.x1 - sb.x0) / (sb.y1 - sb.y0);
   const room = floats ? { x: w * 0.12, y: h * 0.2, w: w * 0.76, h: h * 0.6 } : { x: w * 0.13, y: h * 0.17, w: w * 0.74, h: h * 0.72 };
+  if (given) Object.assign(room, { x: given.x * w, y: given.y * h, w: given.w * w, h: given.h * h });
   if (friend) {
     room.x = w * 0.07;
     room.w = w * 0.62;
+  } else if (given) {
+    // The caller has already made room.
   } else if (aspect > 1.15) {
     // Long subjects may use the whole width.
     room.x = w * 0.06;
@@ -367,7 +374,7 @@ export function scenePage(rng: Rng, w: number, h: number, subject: Shape[], opts
     group.push(...put(f, 0, floats ? 0 : h * 0.93 - fb.y1));
   }
   const behind: Shape = { ...area(box(0, 0, w, h), "sky", 0), color: CRAYONS[BACKDROP[setting] ?? "Light blue"] };
-  const all = [behind, ...set.back, ...group, ...set.front];
+  const all = [behind, ...set.back, ...band, ...group, ...set.front];
   return { w, h, shapes: frame ? [...clip(all, rectClip(0, 0, w, h)), border(w, h)] : clip(all, rectClip(0, 0, w, h)) };
 }
 

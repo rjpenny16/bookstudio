@@ -104,6 +104,9 @@ export interface LockupOptions {
   /** Capitals, for templates whose own look is set in them (a genre type system decides instead when there is one). */
   upper?: boolean;
   supportFamily?: string;
+  /** Size of the support words as a share of the hero, and their largest size, for covers that sell on them ("Coloring Book"). */
+  supportScale?: number;
+  supportMax?: number;
 }
 
 export interface Lockup {
@@ -157,7 +160,7 @@ export function lockup(input: { title: string; titleHero?: string; type?: TypeSy
     y += hero.height;
     if (supportText) {
       const ls = supportUpper ? 0.08 : 0;
-      const target = Math.max(11, Math.min(44, h * (supportUpper ? 0.34 : 0.42)));
+      const target = Math.max(11, Math.min(o.supportMax ?? 44, h * (o.supportScale ?? (supportUpper ? 0.34 : 0.42))));
       const size = fitFontSize(supportText, supportFamily, box.width, 2, target, 8, { bold: supportBold, letterSpacing: ls });
       const lines = estLines(supportText, supportFamily, box.width, size, { bold: supportBold, letterSpacing: ls });
       y += h * 0.1;

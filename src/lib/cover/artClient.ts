@@ -9,6 +9,7 @@ import type { Asset, CoverArtCandidate, Element, ModelRun, Project } from "@/lib
 import { regionTone } from "@/lib/util/color";
 import { newId, ptToIn, sha256Hex } from "@/lib/util/ids";
 import { artBox, artStoreSize, coverCrop, CROP_OFFSETS, finalArtPrompt, isArtTemplate, type ArtTemplateId } from "./art";
+import { coverPicture } from "./picture";
 import { coverBadge, coverMotif, coverSeed, NOT_CONTENT, seriesName, seriesVolume, whatsInside } from "./inside";
 import { genreOfProject } from "./genres";
 import { applyCoverTemplate, type SavedCoverTemplate } from "./library";
@@ -297,6 +298,7 @@ export function coverWords(project: Project, badge?: string): Omit<CoverInput, "
     type: genreOfProject(project).type,
     ...(project.brief.titleHero ? { titleHero: project.brief.titleHero } : {}),
     motif: coverMotif(project),
+    picture: coverPicture(project),
     seed: coverSeed(project),
   };
 }

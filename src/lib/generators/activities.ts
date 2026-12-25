@@ -152,6 +152,13 @@ function coloringPages(ctx: Ctx, cfg: Cfg<"coloring-pages">): Page[] {
   });
 }
 
+/** The pictures of one section. Sections that share a seed and number on from each other also share one run of pictures, so none comes back. */
+const run = (cfg: { themes: string[]; seed: number; startNumber?: number }, n: number, skip?: ReadonlySet<string>): Subject[] => {
+  const from = (cfg.startNumber ?? 1) - 1;
+  const all = cast(themesOf(cfg.themes), from + n, cfg.seed, skip);
+  return all.length >= from + n ? all.slice(from) : cast(themesOf(cfg.themes), n, cfg.seed + from, skip);
+};
+
 /* ------------------------------- dot to dot ------------------------------- */
 
 /** Subjects whose outline doesn't make a picture on its own (thin frames, floating pieces). */
@@ -161,7 +168,7 @@ const DOTS: Record<Level, { n: number; min: number; size: number }> = { easy: { 
 function dotToDotPages(ctx: Ctx, cfg: Cfg<"dot-to-dot">): { pages: Page[]; keys: Page[] } {
   const n = activityCount(cfg);
   const first = cfg.startNumber ?? 1;
-  const subjects = cast(themesOf(cfg.themes), n, cfg.seed, NO_DOTS);
+  const subjects = run(cfg, n, NO_DOTS);
   const b = ctx.box;
   const d = DOTS[cfg.difficulty];
   const fs = Math.max(d.size, ctx.style.largePrint ? 12 : 0);
@@ -228,8 +235,8 @@ function colorByNumberPages(ctx: Ctx, cfg: Cfg<"color-by-number">): Page[] {
   const first = cfg.startNumber ?? 1;
   const themes = themesOf(cfg.themes);
   const b = ctx.box;
-  return cast(themes, n, cfg.seed).flatMap((sub, i) => {
-    const rng = createRng(cfg.seed + i * 7919);
+  return run(cfg, n).flatMap((sub, i) => {
+    const rng = createRng(cfg.seed + (first + i) * 7919);
     const head = top(ctx, `${CBN_NAME[cfg.difficulty]} ${first + i}`, CBN_NOTE[cfg.difficulty]);
     const keyH = 58;
     const w = b.width;

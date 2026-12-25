@@ -11,6 +11,8 @@ import { ornament, pathIn } from "./decor";
 import { textWidth } from "@/lib/render/metrics";
 import { lockup } from "./lockup";
 import { motifGrid, type CoverMotif } from "./motif";
+import type { CoverPicture } from "./picture";
+import { PICTURE_DESIGNS } from "./pictureDesigns";
 
 export { fitFontSize } from "./layout";
 
@@ -44,14 +46,19 @@ export const PALETTES: Palette[] = [
   { id: "dusk", name: "Dusk", bg: "#283552", fg: "#fdf6ec", accent: "#e8b86d", muted: "#c9cfe0" },
   { id: "ivory-gold", name: "Ivory & gold", bg: "#fbf7ef", fg: "#26231f", accent: "#a87a2c", muted: "#5f574a" },
   { id: "kraft", name: "Kraft", bg: "#c9a77c", fg: "#24180b", accent: "#f6efe3", muted: "#3f2c19" },
+  { id: "berry", name: "Berry", bg: "#c9215f", fg: "#ffffff", accent: "#ffe14d", muted: "#ffe3ee" },
+  { id: "lagoon", name: "Lagoon", bg: "#0a7488", fg: "#ffffff", accent: "#ffd84a", muted: "#d8f5fa" },
+  { id: "grape", name: "Grape", bg: "#5a2ca0", fg: "#ffffff", accent: "#ffd23f", muted: "#ebdfff" },
+  { id: "meadow", name: "Meadow", bg: "#1f7a3d", fg: "#ffffff", accent: "#ffe14d", muted: "#dcf5e3" },
   { id: "slate", name: "Slate", bg: "#2f4354", fg: "#ffffff", accent: "#f2c230", muted: "#d6dde4" },
 ];
 
 /** Shelf a design is filed under in the template library. */
-export type TemplateTag = "puzzle" | "journal" | "planner" | "kids" | "large-print" | "series" | "classic" | "modern";
+export type TemplateTag = "coloring" | "puzzle" | "journal" | "planner" | "kids" | "large-print" | "series" | "classic" | "modern";
 
 export const TEMPLATE_TAGS: { id: TemplateTag; label: string }[] = [
-  { id: "puzzle", label: "Puzzle & activity" },
+  { id: "coloring", label: "Coloring & activity" },
+  { id: "puzzle", label: "Puzzle" },
   { id: "journal", label: "Journal & notebook" },
   { id: "planner", label: "Planner & log book" },
   { id: "kids", label: "Kids" },
@@ -71,6 +78,11 @@ export interface CoverTemplate {
 }
 
 export const COVER_TEMPLATES: CoverTemplate[] = [
+  { id: "half-colored", name: "Half colored in", description: "One of the book's own pages, half colored, with crayons on top", tags: ["coloring", "kids"], usesBadge: true },
+  { id: "storybook", name: "Storybook scene", description: "The star of the book in a full-color scene under a big title", tags: ["coloring", "kids"], usesBadge: true },
+  { id: "stickers", name: "Sticker party", description: "The book's characters as stickers all around the title", tags: ["coloring", "kids", "puzzle"], usesBadge: true },
+  { id: "in-bloom", name: "In full bloom", description: "Title plate on a field of the book's own ornament, in color", tags: ["coloring", "classic"], usesBadge: true },
+  { id: "centerpiece", name: "Centerpiece", description: "One large mandala, in color, on a deep background", tags: ["coloring", "modern"], usesBadge: true },
   { id: "band", name: "Title band", description: "Bold band across the front with centered title", tags: ["planner", "modern"] },
   { id: "framed", name: "Framed classic", description: "Double frame with serif title, timeless journal look", tags: ["journal", "classic"] },
   { id: "geometric", name: "Geometric", description: "Overlapping circles and a strong sans title", tags: ["modern", "planner"] },
@@ -130,6 +142,8 @@ export interface CoverInput {
   type?: TypeSystem;
   /** Title words to set largest (from the brief), when they appear in the title. */
   titleHero?: string;
+  /** The book's own drawings, for the designs that show them in color. */
+  picture?: CoverPicture;
   /** A piece of the book's own first puzzle, for puzzle designs. */
   motif?: CoverMotif;
   /** Seeds the decoration (flowers, circles, confetti) so each book's layout is its own. */
@@ -174,7 +188,7 @@ export function buildCover(templateId: string, input: CoverInput, cg: CoverGeome
   const fullFront = { x: cg.front.x, y: 0, width: cg.width - cg.front.x, height: cg.height };
   if (isArtTemplate(templateId) && !input.art) templateId = "minimal";
 
-  const design = DESIGNS[templateId];
+  const design = DESIGNS[templateId] ?? PICTURE_DESIGNS[templateId];
   if (design) {
     const out = design(input, cg);
     els.push(...out.elements);

@@ -12,7 +12,7 @@ import { generateMaze, mazeSolutionPath, mazeWallsPath, type Maze } from "./maze
 import { createRng, randInt, randomSeed } from "./rng";
 import { cellText, fitSize, heading, headingBlock, INK, labelLine, LIGHT, ornamentElements, page, RULE, SANS, tag, type Ctx } from "./layout";
 import { scrambleWords, secretOrder } from "./scramble";
-import { CLASSIC_STYLE, LARGE_PRINT_MIN_PT, type InteriorStyle } from "./style";
+import { CLASSIC_STYLE, isKidsGenre, LARGE_PRINT_MIN_PT, type InteriorStyle } from "./style";
 import { generateSudoku, type Sudoku, type SudokuDifficulty } from "./sudoku";
 import { DIGITS, generateWordSearch, normalizeWord, type WordSearch, type WordSearchDifficulty } from "./wordsearch";
 
@@ -39,6 +39,10 @@ const numberOf = (cfg: PuzzleCommon, i: number) => cfg.numbers?.[i] ?? (cfg.star
 
 export type GeneratorConfig =
   | { kind: "blank"; count: number }
+  /** A framed space with a heading: "Draw your own picture". */
+  | { kind: "sketch-page"; count: number }
+  /** Circles to try pencils and markers in, with a line to name each color. */
+  | { kind: "color-test"; count: number }
   | { kind: "lined"; count: number; spacingIn: number; header: boolean }
   | { kind: "dot-grid"; count: number; spacingIn: number }
   | { kind: "graph"; count: number; spacingIn: number; majorEvery: number }
@@ -175,6 +179,8 @@ export const GENERATORS: GeneratorInfo[] = [
   { kind: "story", label: "Story chapter", group: "Front matter", description: "A chapter of prose that runs over as many pages as you set", defaults: () => ({ kind: "story", title: "Chapter One", kicker: "Chapter 1", body: "Write the chapter here.\n\nA blank line starts a new paragraph.", pages: 2 }) },
   { kind: "section-divider", label: "Section divider", group: "Front matter", description: "Full-page section title", defaults: () => ({ kind: "section-divider", title: "Part One", subtitle: "" }) },
   { kind: "table-of-contents", label: "Table of contents", group: "Front matter", description: "Section titles with page numbers", defaults: () => ({ kind: "table-of-contents", entries: [{ title: "Section", page: 5 }] }) },
+  { kind: "sketch-page", label: "Draw your own", group: "Kids' activities", description: "A framed space to draw in", defaults: () => ({ kind: "sketch-page", count: 4 }) },
+  { kind: "color-test", label: "Color test page", group: "Coloring", description: "Circles to try pencils and markers in", defaults: () => ({ kind: "color-test", count: 1 }) },
   { kind: "blank", label: "Blank pages", group: "Front matter", description: "Empty pages", defaults: () => ({ kind: "blank", count: 2 }) },
 ];
 
@@ -442,7 +448,7 @@ function textPage(ctx: Ctx, title: string, body: string, aiRunId?: string): Page
 }
 
 /** Smallest story type: a chapter shrinks to fit its pages, but never below this. */
-const storyMin = (st: InteriorStyle) => (st.largePrint ? LARGE_PRINT_MIN_PT : st.genre === "kids" ? 12 : 10);
+const storyMin = (st: InteriorStyle) => (st.largePrint ? LARGE_PRINT_MIN_PT : isKidsGenre(st.genre) ? 12 : 10);
 const STORY_LEADING = 1.42;
 
 /**
@@ -1286,6 +1292,41 @@ function crosswordPages(ctx: Ctx, cfg: Extract<GeneratorConfig, { kind: "crosswo
   return pages;
 }
 
+const DRAW_IDEAS = ["Draw your own picture", "Draw your favorite page from this book", "Draw yourself on an adventure", "Draw something that makes you smile", "Draw a place you'd like to go", "Draw your best friend", "Draw something you invented", "Draw the biggest thing you can think of"];
+
+function sketchPages(ctx: Ctx, count: number): Page[] {
+  const b = ctx.box;
+  return Array.from({ length: count }, (_, i) => {
+    const head = headingBlock(ctx, DRAW_IDEAS[i % DRAW_IDEAS.length], b.y);
+    const y = b.y + head.height + 14;
+    return page(ctx, "sketch-page", [head.el, rect({ x: b.x, y, width: b.width, height: b.y + b.height - y, fill: null, stroke: INK, strokeWidth: 1.4, cornerRadius: 14, name: "Drawing space" })], { label: "Draw your own" });
+  });
+}
+
+function colorTestPages(ctx: Ctx, count: number): Page[] {
+  const b = ctx.box;
+  const st = ctx.style;
+  return Array.from({ length: count }, () => {
+    const head = headingBlock(ctx, "Color Test Page", b.y);
+    const note = "Try your pencils and markers here first, and write down the colors you love.";
+    const size = fitSize(note, st.label, false, st.sizes.body, st.sizes.small, b.width, 2);
+    const els: Element[] = [head.el, text({ x: b.x, y: b.y + head.height + 6, width: b.width, height: size * 2.6, text: note, fontSize: size, fontFamily: st.label, align: "center", color: "#333333", name: "Instructions" })];
+    const top = b.y + head.height + size * 2.6 + 18;
+    const cols = b.width > 380 ? 5 : 4;
+    const cw = b.width / cols;
+    const rows = Math.floor((b.y + b.height - top) / (cw * 1.12));
+    const rh = (b.y + b.height - top) / rows;
+    const r = Math.min(cw, rh) * 0.34;
+    for (let k = 0; k < cols * rows; k++) {
+      const x = b.x + (k % cols) * cw + cw / 2;
+      const y = top + Math.floor(k / cols) * rh;
+      els.push(rect({ x: x - r, y, width: r * 2, height: r * 2, fill: null, stroke: INK, strokeWidth: 1.1, cornerRadius: r, name: "Swatch" }));
+      els.push(line({ x: x - r, y: y + r * 2 + rh * 0.2, width: r * 2, height: 0, stroke: RULE, strokeWidth: 0.7, name: "Color name" }));
+    }
+    return page(ctx, "color-test", els, { hideNumber: true, label: "Color test page" });
+  });
+}
+
 function coloringPages(ctx: Ctx, assetIds: string[], blankBacks: boolean): Page[] {
   const pages: Page[] = [];
   for (const id of assetIds) {
@@ -1353,6 +1394,10 @@ export function generatePages(cfg: GeneratorConfig, opts: GenerateOptions): Page
     return [...(showPuzzles(cfg.part) ? made.pages : []), ...(showSolutions(cfg) && made.keys.length ? [...solutionsTitle(ctx, cfg, `${cfg.kind}-solutions`), ...made.keys] : [])];
   }
   switch (cfg.kind) {
+    case "sketch-page":
+      return sketchPages(ctx, cfg.count);
+    case "color-test":
+      return colorTestPages(ctx, cfg.count);
     case "blank":
       // Blank pages carry no number, as in printed books.
       return Array.from({ length: cfg.count }, () => page(ctx, "blank", [], { hideNumber: true }));
@@ -1473,6 +1518,9 @@ export function estimatePageCount(cfg: GeneratorConfig): number {
       return cfg.count;
   }
 }
+
+/** How many things a section holds, the way a buyer counts them: puzzles, drawings (not their blank backs), else pages. */
+export const pieceCount = (cfg: GeneratorConfig): number => puzzleCount(cfg) || (isActivity(cfg) ? activityCount(cfg) : estimatePageCount(cfg));
 
 /** Number of puzzles a puzzle config contains (for numbering consecutive sections). */
 export function puzzleCount(cfg: GeneratorConfig): number {

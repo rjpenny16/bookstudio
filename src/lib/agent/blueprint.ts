@@ -1,10 +1,13 @@
 import type { BlueprintOutput, SectionKind } from "@/lib/ai/tasks";
-import { estimatePageCount, puzzleCount, type GeneratorConfig } from "@/lib/generators/pages";
+import { themesOf } from "@/lib/art/themes";
+import { activityCount, isActivity, isKeyed } from "@/lib/generators/activities";
+import { estimatePageCount, pieceCount, puzzleCount, type GeneratorConfig } from "@/lib/generators/pages";
 import { randomSeed } from "@/lib/generators/rng";
 import { findTrim } from "@/lib/kdp/geometry";
 import type { SectionInput } from "@/lib/schema/factory";
 import { wordSearchMaxLength } from "@/lib/quality/content";
 import { isLowContent, type BookType } from "@/lib/schema/project";
+import { ART_KINDS, isArtKind, pagesEach, pictureCap, pictureConfig, pictureSpec, wholeRuns, type PictureSpec } from "./pictures";
 import { recipeBlueprint } from "./recipes";
 
 /**
@@ -16,6 +19,8 @@ import { recipeBlueprint } from "./recipes";
 export const MIN_PAGES = 24;
 export const MAX_PAGES = 300;
 const MAX_SECTIONS = 6;
+/** Most "draw your own" pages at the back of a picture book. */
+const MAX_DRAW_PAGES = 4;
 
 export const PUZZLE_KINDS: SectionKind[] = ["sudoku", "word-search", "number-search", "maze", "word-scramble", "cryptogram", "crossword"];
 export const LOW_CONTENT_KINDS: SectionKind[] = ["journal-prompts", "free-write", "gratitude", "daily-planner", "weekly-spread", "monthly-calendar", "habit-tracker", "log", "dot-grid", "graph"];
@@ -24,9 +29,11 @@ export const LOW_CONTENT_KINDS: SectionKind[] = ["journal-prompts", "free-write"
 const KIND_CAP: Partial<Record<SectionKind, number>> = { "monthly-calendar": 24, "habit-tracker": 12, "weekly-spread": 53, "journal-prompts": 200 };
 
 export function allowedKinds(bookType: BookType): SectionKind[] {
-  if (bookType === "puzzle" || bookType === "activity") return [...PUZZLE_KINDS, "free-write"];
+  if (bookType === "puzzle") return [...PUZZLE_KINDS, "free-write"];
+  if (bookType === "activity") return [...PUZZLE_KINDS, ...ART_KINDS, "free-write"];
+  if (bookType === "coloring") return ["coloring-pages", "color-by-number"];
   if (isLowContent(bookType)) return LOW_CONTENT_KINDS;
-  return [...LOW_CONTENT_KINDS, ...PUZZLE_KINDS];
+  return [...LOW_CONTENT_KINDS, ...PUZZLE_KINDS, ...ART_KINDS];
 }
 
 export function clampPageTarget(n: number): number {
@@ -47,8 +54,7 @@ export interface BlueprintContext {
  */
 export function validateBlueprint(bp: BlueprintOutput, ctx: BlueprintContext): { blueprint: BlueprintOutput; fallback: string | null } {
   const allowed = allowedKinds(ctx.bookType);
-  const sections = bp.sections
-    .filter((s) => allowed.includes(s.kind))
+  const sections = mergeColoring(bp.sections.filter((s) => allowed.includes(s.kind)), ctx)
     .slice(0, MAX_SECTIONS)
     .map((s) => ({ ...s, title: s.title.trim().slice(0, 40) || s.kind, subtitle: s.subtitle.trim().slice(0, 120), sharePercent: Math.max(1, Math.min(100, Math.round(s.sharePercent) || 1)) }));
   if (!sections.length) {
@@ -58,6 +64,23 @@ export function validateBlueprint(bp: BlueprintOutput, ctx: BlueprintContext): {
   const startDate = /^\d{4}-\d{2}$/.test(bp.startDate.trim()) ? bp.startDate.trim() : "";
   const logColumns = bp.logColumns.map((c) => c.trim()).filter(Boolean).slice(0, 6);
   return { blueprint: { ...bp, sections, startDate, logColumns }, fallback: null };
+}
+
+/** Two coloring sections on the same subject would draw the same pages twice, so they become one longer section. */
+function mergeColoring(sections: BlueprintOutput["sections"], ctx: BlueprintContext): BlueprintOutput["sections"] {
+  const seen = new Map<string, BlueprintOutput["sections"][number]>();
+  return sections.flatMap((s) => {
+    if (s.kind !== "coloring-pages") return [{ ...s }];
+    const key = pictureSpec({ ...s, kind: s.kind, difficulty: "easy" }, ctx).themes.slice().sort().join();
+    const same = seen.get(key);
+    if (same) {
+      same.sharePercent += s.sharePercent;
+      return [];
+    }
+    const copy = { ...s };
+    seen.set(key, copy);
+    return [copy];
+  });
 }
 
 /** Content a section needs from a model (or offline heuristics) before it can be generated. */
@@ -193,11 +216,15 @@ export function frontBackCounts(bp: BlueprintOutput, bookType: BookType): { fron
   const n = bp.sections.length;
   const dividers = wantsDividers(bookType, n) ? n + 1 : 0;
   const toc = wantsToc(bookType, n);
-  const hasPuzzles = bp.sections.some((s) => PUZZLE_KINDS.includes(s.kind));
-  const front = 1 + (isLowContent(bookType) ? 1 : 0) + (bp.howToUse.body.trim() ? 1 : 0) + (toc ? 1 : 0);
-  const back = (hasPuzzles ? 2 : 0) + (bp.closing.body.trim() ? 1 : 0);
+  const hasPuzzles = bp.sections.some((s) => PUZZLE_KINDS.includes(s.kind) || isKeyed(s.kind));
+  const front = 1 + (wantsName(bp, bookType) ? 1 : 0) + (bp.howToUse.body.trim() ? 1 : 0) + (toc ? 1 : 0);
+  const back = (hasPuzzles ? 2 : 0) + (bookType === "coloring" ? 1 : 0) + (bp.closing.body.trim() ? 1 : 0);
   return { front, back, dividers, toc };
 }
+
+/** "This book belongs to": books people write in, kids' books with pictures, and coloring books with no opening text. */
+const wantsName = (bp: BlueprintOutput, bookType: BookType): boolean =>
+  isLowContent(bookType) || (bookType === "coloring" && !bp.howToUse.body.trim()) || (bookType === "activity" && bp.sections.some((s) => isArtKind(s.kind)));
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -210,6 +237,10 @@ const PUZZLE_NAME: Partial<Record<GeneratorConfig["kind"], [string, string]>> = 
   "word-scramble": ["Word scramble", "Word scrambles"],
   cryptogram: ["Cryptogram", "Cryptograms"],
   crossword: ["Crossword", "Crosswords"],
+  "dot-to-dot": ["Dot to dot", "Dot to dots"],
+  "i-spy": ["I spy", "I spy pages"],
+  "spot-difference": ["Spot the difference", "Spot the differences"],
+  "shadow-match": ["Shadow match", "Shadow matches"],
 };
 
 /** What a section holds, in one line, for its divider. */
@@ -221,6 +252,7 @@ export function sectionDetail(cfg: GeneratorConfig): string {
     const range = n === 1 ? `${names[0]} ${start}` : `${names[1]} ${start}–${start + n - 1}`;
     return "difficulty" in cfg && cfg.difficulty ? `${range}  ·  ${capital(cfg.difficulty)}` : range;
   }
+  if (isActivity(cfg)) return `${activityCount(cfg)} ${NOUN[cfg.kind]}`;
   if (cfg.kind === "journal-prompts") return `${cfg.prompts.filter((p) => p.trim()).length} guided pages`;
   const pages = estimatePageCount(cfg);
   return pages > 1 ? `${pages} pages` : "";
@@ -245,6 +277,24 @@ export function howToPlay(cfg: GeneratorConfig): string {
       return `Read each clue and write the answer in the squares that start at its number, across or down. Answers that cross share a letter, so each one you solve helps with the others.${cfg.difficulty === "easy" ? " The word bank under the clues lists every answer." : ""}`;
     case "cryptogram":
       return "Each saying is written in a code where every letter stands for a different one, the same way throughout the puzzle. Write in the letters you work out; short words and repeated letters are good places to start.";
+    case "coloring-pages":
+      return "Use crayons, pencils or markers. If you use markers, slip a spare sheet of paper behind the page.";
+    case "color-by-number":
+      return { easy: "Find the number in each space, look it up in the key, and color to match.", medium: "Add up the sum in each space, find the answer in the key, and color to match.", hard: "Work out the times table in each space, find the answer in the key, and color to match." }[cfg.difficulty];
+    case "dot-to-dot":
+      return "Start at dot 1 and draw a line to 2, then 3, and keep counting. A picture appears when you reach the last dot. Then color it in!";
+    case "i-spy":
+      return "Look at the little pictures under the big one. Count how many of each you can find and write the number in its box.";
+    case "spot-difference":
+      return "The two pictures look the same, but a few things have changed. Find each change and circle it in the second picture.";
+    case "shadow-match":
+      return "Every picture on the left has a shadow on the right. Draw a line from dot to dot to match them up.";
+    case "how-to-draw":
+      return "Follow the steps in order. The black lines are new in each step and the gray ones are already drawn. Then try it on the next page.";
+    case "tracing":
+      return "Start at the numbered dot and follow the dashes. Say it out loud as you trace, then try writing on your own.";
+    case "scissors":
+      return "Cut slowly along the dashed lines. Turn the paper, not the scissors. Ask a grown-up to help the first time.";
     default:
       return "";
   }
@@ -260,20 +310,29 @@ export function planSections(bp: BlueprintOutput, input: PlanInput): PlannedSect
   const budget = Math.max(bp.sections.length * 2, target - fixed.front - fixed.back - fixed.dividers);
   const trim = findTrim(input.trimId);
   const sizing: Sizing = { largePrint: bp.largePrint, wideTrim: (trim?.widthIn ?? 6) >= 7.5 };
+  const pictures = bp.sections.map((s): PictureSpec | null => (isArtKind(s.kind) ? pictureSpec({ ...s, kind: s.kind, difficulty: capDifficulty(s.difficulty) }, input) : null));
+  const capOf = (i: number) => (pictures[i] ? pictureCap(pictures[i]) : KIND_CAP[bp.sections[i].kind]);
 
   // Shares → page budgets, honouring per-kind caps and redistributing the excess.
+  // An alphabet or a run of numbers is set first, whole; the rest share what's left.
   const totalShare = bp.sections.reduce((n, s) => n + s.sharePercent, 0) || 1;
-  const budgets = bp.sections.map((s) => Math.max(2, Math.floor((budget * s.sharePercent) / totalShare)));
+  const whole = bp.sections.map((s, i) => {
+    const runs = pictures[i] && wholeRuns(pictures[i]);
+    return runs ? (runs.filter((n) => n <= (budget * s.sharePercent) / totalShare).at(-1) ?? runs[0]) : 0;
+  });
+  const left = Math.max(0, budget - whole.reduce((a, b) => a + b, 0));
+  const leftShare = bp.sections.reduce((n, s, i) => n + (whole[i] ? 0 : s.sharePercent), 0) || 1;
+  const budgets = bp.sections.map((s, i) => whole[i] || Math.max(2, Math.floor((left * s.sharePercent) / leftShare)));
   for (let pass = 0; pass < 3; pass++) {
     let excess = 0;
-    bp.sections.forEach((s, i) => {
-      const cap = KIND_CAP[s.kind];
+    bp.sections.forEach((_, i) => {
+      const cap = capOf(i);
       if (cap && budgets[i] > cap) {
         excess += budgets[i] - cap;
         budgets[i] = cap;
       }
     });
-    const open = bp.sections.map((s, i) => i).filter((i) => !KIND_CAP[bp.sections[i].kind] || budgets[i] < KIND_CAP[bp.sections[i].kind]!);
+    const open = bp.sections.map((s, i) => i).filter((i) => !whole[i] && (!capOf(i) || budgets[i] < capOf(i)!));
     if (!excess || !open.length) break;
     open.forEach((i, k) => (budgets[i] += Math.floor(excess / open.length) + (k < excess % open.length ? 1 : 0)));
   }
@@ -281,11 +340,27 @@ export function planSections(bp: BlueprintOutput, input: PlanInput): PlannedSect
   // With dividers, an odd-length section keeps the next divider on a right-hand page without a blank page (divider + section = even).
   const odd = fixed.dividers > 0;
   if (odd) bp.sections.forEach((s, i) => {
-    if (!PUZZLE_KINDS.includes(s.kind) && budgets[i] % 2 === 0 && budgets[i] > 1) budgets[i]--;
+    if (!PUZZLE_KINDS.includes(s.kind) && !pictures[i] && budgets[i] % 2 === 0 && budgets[i] > 1) budgets[i]--;
   });
+  // Sections of one kind that number on from each other share a seed, so they also share one run of pictures.
+  const seeds = new Map<string, number>();
+  const seedFor = (kind: SectionKind) => {
+    if (kind !== "dot-to-dot" && kind !== "color-by-number") return randomSeed();
+    if (!seeds.has(kind)) seeds.set(kind, randomSeed());
+    return seeds.get(kind)!;
+  };
 
   return bp.sections.map((s, i) => {
     const theme = s.theme.trim() || input.topic;
+    const pic = pictures[i];
+    if (pic) {
+      const seed = seedFor(s.kind);
+      const each = pagesEach(pic);
+      const make = (k: number) => pictureConfig(pic, k, seed);
+      let n = whole[i] || Math.min(pictureCap(pic) / each, isKeyed(pic.kind) ? fitPuzzles(make, budgets[i]) : Math.max(1, Math.floor(budgets[i] / each)));
+      if (odd && each === 1 && !whole[i] && n > 1 && n % 2 === 0) n--;
+      return { label: s.title, subtitle: s.subtitle, kind: s.kind, config: make(n), content: null };
+    }
     if (PUZZLE_KINDS.includes(s.kind)) {
       let n = fitPuzzles((k) => puzzleConfig(s.kind, k, s.difficulty, sizing), budgets[i]);
       while (odd && n > 1 && estimatePageCount(withPart(puzzleConfig(s.kind, n, s.difficulty, sizing), "puzzles")) % 2 === 0) n--;
@@ -319,7 +394,7 @@ export function assembleBook(bp: BlueprintOutput, sections: PlannedSection[], in
   const fixed = frontBackCounts(bp, input.bookType);
   const runId = input.blueprintRunId;
   const front: SectionInput[] = [{ label: "Title page", role: "front", config: { kind: "title-page", title: input.title, subtitle: input.subtitle, author: input.author } }];
-  if (isLowContent(input.bookType)) front.push({ label: "Belongs to", role: "front", config: { kind: "belongs-to" } });
+  if (wantsName(bp, input.bookType)) front.push({ label: "Belongs to", role: "front", config: { kind: "belongs-to" } });
   if (bp.howToUse.body.trim()) front.push({ label: bp.howToUse.title || "How to use", role: "front", config: { kind: "text-page", title: bp.howToUse.title, body: bp.howToUse.body, aiRunId: runId } });
   const tocIndex = fixed.toc ? front.push({ label: "Contents", role: "front", config: { kind: "table-of-contents", entries: [] } }) - 1 : -1;
 
@@ -331,10 +406,13 @@ export function assembleBook(bp: BlueprintOutput, sections: PlannedSection[], in
   for (const s of sections) {
     let config = s.config;
     const n = puzzleCount(config);
-    if (n) {
+    const numbered = n || (config.kind === "color-by-number" ? activityCount(config) : 0);
+    if (numbered) {
       const start = nextNumber.get(config.kind) ?? 1;
-      nextNumber.set(config.kind, start + n);
+      nextNumber.set(config.kind, start + numbered);
       config = { ...config, startNumber: start } as GeneratorConfig;
+    }
+    if (n) {
       keys.push({ label: `${s.label}: answers`, role: "back", config: withPart(config, "solutions") });
       config = withPart(config, "puzzles");
     }
@@ -357,22 +435,28 @@ export function assembleBook(bp: BlueprintOutput, sections: PlannedSection[], in
 
   const back: SectionInput[] = [];
   if (keys.length) back.push({ label: "Answer key", role: "back", config: { kind: "section-divider", title: "Answer Key", subtitle: "", detail: "Solutions to every puzzle, in order" } }, ...keys);
+  // Somewhere to try pencils and markers before they touch a drawing.
+  if (input.bookType === "coloring") back.push({ label: "Color test page", role: "back", config: { kind: "color-test", count: 1 } });
   const closing: SectionInput[] = bp.closing.body.trim() ? [{ label: bp.closing.title || "Closing", role: "back", config: { kind: "text-page", title: bp.closing.title, body: bp.closing.body, aiRunId: runId } }] : [];
 
   const count = (list: SectionInput[]) => list.reduce((t, s) => t + estimatePageCount("config" in s ? s.config : s), 0);
   // Dividers open on a right-hand (odd) page, the way printed books start a part; one that wouldn't gets a blank left-hand page first.
+  // Pages with a blank back open on the right too, so each drawing has its own sheet; steps to draw face the page they are copied on.
   const all: SectionInput[] = [];
   for (const s of [...front, ...body.flatMap((b) => b.items), ...back]) {
-    if ("config" in s && s.config.kind === "section-divider" && count(all) % 2 === 1) s.config = { ...s.config, blankBefore: true };
+    const config = "config" in s ? s.config : s;
+    const nextIsRight = count(all) % 2 === 0;
+    if ("config" in s && config.kind === "section-divider" && !nextIsRight) s.config = { ...config, blankBefore: true };
+    else if ("blankBacks" in config && config.blankBacks ? !nextIsRight : config.kind === "how-to-draw" && nextIsRight) all.push({ label: "Blank", role: "body", config: { kind: "blank", count: 1 } });
     all.push(s);
   }
-  let total = count(all) + count(closing);
+  const total = count(all) + count(closing);
+  const drawn = bp.sections.some((s) => isArtKind(s.kind));
   let pad = Math.max(0, Math.max(target, MIN_PAGES) - total);
+  // A picture book that has run out of new drawings ends there instead of being filled out.
+  if (drawn) pad = Math.max(MIN_PAGES - total, Math.min(pad, MAX_DRAW_PAGES), 0);
   if ((total + pad) % 2) pad++;
-  if (pad) {
-    all.push({ label: "Notes", role: "back", config: { kind: "lined", count: pad, spacingIn: 0.3125, header: false } });
-    total += pad;
-  }
+  if (pad) all.push(drawn ? { label: "Draw your own", role: "back", config: { kind: "sketch-page", count: pad } } : { label: "Notes", role: "back", config: { kind: "lined", count: pad, spacingIn: 0.3125, header: false } });
   all.push(...closing);
 
   if (tocIndex >= 0) {
@@ -409,15 +493,25 @@ const NOUN: Record<SectionKind, string> = {
   "word-scramble": "word scrambles",
   cryptogram: "cryptograms",
   crossword: "crosswords",
+  "coloring-pages": "coloring pages",
+  "color-by-number": "color by number pictures",
+  "dot-to-dot": "dot to dot pictures",
+  "i-spy": "I spy pages",
+  "spot-difference": "spot the difference puzzles",
+  "shadow-match": "shadow matching pages",
+  "how-to-draw": "step-by-step drawings",
+  tracing: "tracing pages",
+  scissors: "cutting pages",
 };
 
 /** One-line description of the planned interior, for the listing and the run log. */
 export function describeBook(sections: PlannedSection[]): string {
   return sections
     .map((s) => {
-      const n = puzzleCount(s.config) || estimatePageCount(s.config);
       const level = "difficulty" in s.config ? ` (${s.config.difficulty})` : "";
-      return `${s.label}: ${n} ${NOUN[s.kind]}${level}`;
+      // Say what the drawings are of: the listing is written from this line.
+      const of = s.config.kind === "coloring-pages" ? ` (${themesOf(s.config.themes).map((t) => t.examples).join(", ")})` : "";
+      return `${s.label}: ${pieceCount(s.config)} ${NOUN[s.kind]}${level}${of}`;
     })
     .join("; ");
 }

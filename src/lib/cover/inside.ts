@@ -1,4 +1,5 @@
-import { numberSearchLists, puzzleCount } from "@/lib/generators/pages";
+import { isActivity } from "@/lib/generators/activities";
+import { numberSearchLists, pieceCount, puzzleCount } from "@/lib/generators/pages";
 import { generateSudoku } from "@/lib/generators/sudoku";
 import { DIGITS, generateWordSearch } from "@/lib/generators/wordsearch";
 import type { Project } from "@/lib/schema/project";
@@ -23,10 +24,19 @@ const NOUN: Record<string, [string, string]> = {
   cryptogram: ["cryptogram", "cryptograms"],
   crossword: ["crossword", "crosswords"],
   coloring: ["coloring page", "coloring pages"],
+  "coloring-pages": ["coloring page", "coloring pages"],
+  "color-by-number": ["color by number picture", "color by number pictures"],
+  "dot-to-dot": ["dot to dot", "dot to dots"],
+  "i-spy": ["I spy page", "I spy pages"],
+  "spot-difference": ["spot the difference puzzle", "spot the difference puzzles"],
+  "shadow-match": ["shadow matching page", "shadow matching pages"],
+  "how-to-draw": ["step-by-step drawing", "step-by-step drawings"],
+  tracing: ["tracing page", "tracing pages"],
+  scissors: ["cutting page", "cutting pages"],
 };
 
 /** Page kinds that aren't content worth listing or showing on the back. */
-export const NOT_CONTENT = new Set(["section-divider", "title-page", "belongs-to", "table-of-contents", "blank", "text-page"]);
+export const NOT_CONTENT = new Set(["section-divider", "title-page", "belongs-to", "table-of-contents", "blank", "text-page", "color-test", "sketch-page"]);
 
 /** Short "What's inside" bullets for the back cover, built from the interior's sections. */
 export function whatsInside(project: Project, max = 5): string[] {
@@ -41,7 +51,7 @@ export function whatsInside(project: Project, max = 5): string[] {
       continue;
     }
     if (s.role === "back" && !NOUN[kind]) continue;
-    const n = puzzleCount(s.config) || pages.filter((p) => p.sectionId === s.id).length;
+    const n = puzzleCount(s.config) || (isActivity(s.config) ? pieceCount(s.config) : 0) || pages.filter((p) => p.sectionId === s.id).length;
     if (!n || !NOUN[kind] || (s.role === "back" && n < 6)) continue;
     const noun = NOUN[kind][n === 1 ? 0 : 1];
     const d = "difficulty" in s.config ? s.config.difficulty : undefined;
@@ -58,6 +68,8 @@ export function whatsInside(project: Project, max = 5): string[] {
   for (const [k, c] of kinds) items.push(`${c} ${NOUN[k][c === 1 ? 0 : 1]}`);
   const out = items.slice(0, answerKeys ? max - 1 : max);
   if (answerKeys) out.push("Answer keys at the back");
+  const single = project.interior.sections.some((s) => "blankBacks" in s.config && s.config.blankBacks && s.config.kind !== "scissors");
+  if (single && out.length < max) out.push("Single-sided pages, so colors don't show through");
   return out;
 }
 
@@ -72,10 +84,17 @@ export function seriesName(series: string): string {
 }
 
 /**
- * Default badge for templates that have one: the puzzle count for puzzle
- * books, "Large print" when the title says so, else nothing.
+ * Default badge for templates that have one: how many drawings, activities or
+ * puzzles are inside, "Large print" when the title says so, else nothing.
  */
 export function coverBadge(project: Project): string {
+  const body = project.interior.sections.filter((s) => s.role === "body" && !("part" in s.config && s.config.part === "solutions"));
+  const made = body.filter((s) => isActivity(s.config));
+  if (made.length) {
+    const n = body.reduce((k, s) => k + (NOT_CONTENT.has(s.config.kind) ? 0 : pieceCount(s.config)), 0);
+    const drawings = made.length === body.length && made.every((s) => s.config.kind === "coloring-pages");
+    if (n >= 10) return `${n} ${drawings ? (made.some((s) => "style" in s.config && s.config.style === "detailed") ? "designs" : "drawings") : "activities"}`;
+  }
   const puzzles = project.interior.sections.reduce((n, s) => n + (s.role === "body" && !("part" in s.config && s.config.part === "solutions") ? puzzleCount(s.config) : 0), 0);
   if (puzzles >= 10) return `${puzzles} puzzles`;
   if (/large[\s-]print/i.test(`${project.metadata.title} ${project.metadata.subtitle}`)) return "Large print";
