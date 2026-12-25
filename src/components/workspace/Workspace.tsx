@@ -193,7 +193,7 @@ export function Workspace() {
         </span>
         <button className={`badge ${blocking ? "badge-fail" : warnings ? "badge-warn" : "badge-pass"}`} style={{ cursor: "pointer" }} onClick={() => selectTab("preflight")} aria-label={`Preflight: ${report?.passed} of ${report?.total} checks pass`}>
           Preflight {report?.passed}/{report?.total}
-          {blocking ? ` · ${blocking} blocking` : warnings ? ` · ${warnings} warnings` : " ✓"}
+          {blocking ? ` · ${blocking} blocking` : warnings ? ` · ${warnings} ${warnings === 1 ? "warning" : "warnings"}` : " ✓"}
         </button>
         <span className="spacer" />
         <span className="muted" style={{ fontSize: 12 }} aria-live="polite" title="Changes save automatically in this browser (Ctrl+S saves now)">

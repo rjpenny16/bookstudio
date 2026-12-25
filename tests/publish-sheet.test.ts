@@ -58,6 +58,10 @@ describe("KDP field sheet", () => {
     expect(field(p, "trim")?.value).toBe("8.5 x 11 in");
     expect(field(p, "price")?.value).toBe("7.99");
     expect(field(p, "price")?.hint).toMatch(/to print and about \$\d/);
+    // Just under KDP's royalty threshold, it says what the higher rate would pay.
+    expect(field(p, "price")?.hint).toMatch(/At \$9\.99 KDP pays 60% instead of 50%, about \$\d\.\d\d a copy/);
+    p.metadata.listPriceUsd = 9.99;
+    expect(field(p, "price")?.hint).not.toContain("instead of");
     expect(inkAndPaper("black", "cream")).toBe("Black & white interior with cream paper");
     expect(inkAndPaper("premium-color", "white")).toBe("Premium color interior with white paper");
     expect(reviewTime(p)).toContain("3 to 4 weeks");
@@ -78,6 +82,7 @@ describe("KDP field sheet", () => {
     const open = openFields(publishSheet(p, "paperback")).map((f) => f.id);
     expect(open).toEqual(["title", "description", "category-1", "keyword-1", "ai", "price"]);
     expect(field(p, "price")?.missing).toMatch(/minimum for this book is \$/);
+    expect(field(p, "ai")?.source).toBe("review");
   });
 
   it("puts a brand in the last-name box and splits a person's name", () => {

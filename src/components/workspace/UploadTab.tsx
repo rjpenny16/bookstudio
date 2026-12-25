@@ -36,7 +36,7 @@ function readTicks(key: string): Record<string, string> {
   }
 }
 
-const SOURCE_LABEL: Record<NonNullable<SheetField["source"]>, string> = { listing: "Edit on Listing", interior: "Edit on Interior", cover: "Edit on Cover", export: "Open Export" };
+const SOURCE_LABEL: Record<NonNullable<SheetField["source"]>, string> = { review: "Go to Review", listing: "Edit on Listing", interior: "Edit on Interior", cover: "Edit on Cover", export: "Open Export" };
 
 function FieldRow({ field, done, busy, onCopy, onTick, onFile, onGo }: { field: SheetField; done: boolean; busy: boolean; onCopy: () => void; onTick: (on: boolean) => void; onFile: () => void; onGo: (tab: TabId) => void }) {
   const long = field.value.length > 120 || field.value.includes("\n");

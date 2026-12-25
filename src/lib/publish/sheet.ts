@@ -1,6 +1,7 @@
 import { ebookRoyalty } from "@/lib/kdp/ebook";
 import { royaltyUsd } from "@/lib/kdp/geometry";
 import { readingAgeOf } from "@/lib/kdp/readingAge";
+import { ROYALTY_US } from "@/lib/kdp/rules";
 import { FILL_IN_TYPES } from "@/lib/kdp/rules-ebook";
 import { aiUsage, DRAWINGS_NOTE } from "@/lib/preflight/aiUsage";
 import { editionOf, FORMAT_LABEL, formatIsbn, formatPrice } from "@/lib/schema/formats";
@@ -20,7 +21,7 @@ import { styleOf } from "@/lib/generators/style";
 /** A file KDP asks for, and which one of ours it is. */
 export type SheetFile = "interior" | "cover" | "epub" | "kindle-cover";
 /** Where in BookStudio a field is edited. */
-export type SheetSource = "listing" | "interior" | "cover" | "export";
+export type SheetSource = "review" | "listing" | "interior" | "cover" | "export";
 
 export interface SheetField {
   id: string;
@@ -133,7 +134,7 @@ function disclosureFields(p: Project): SheetField[] {
   const any = d.text !== "none" || d.images !== "none" || d.translation !== "none";
   const missing = d.confirmed ? undefined : "Confirm these answers on Review & Publish.";
   const out: SheetField[] = [
-    { id: "ai", label: "Did you use AI tools in creating texts, images or translations?", value: any ? "Yes" : "No", kind: "choice", source: "listing", missing, hint: aiUsage(p).drawings ? DRAWINGS_NOTE : undefined },
+    { id: "ai", label: "Did you use AI tools in creating texts, images or translations?", value: any ? "Yes" : "No", kind: "choice", source: "review", missing, hint: aiUsage(p).drawings ? DRAWINGS_NOTE : undefined },
   ];
   if (any)
     for (const k of ["text", "images", "translation"] as const)
@@ -210,6 +211,8 @@ function pricingPage(p: Project, format: FormatKind): SheetPage {
     const spec = format === "hardcover" ? hardcoverSpec(p) : p.spec;
     const r = royaltyUsd(spec, p.interior.pages.length, price ?? 0);
     const tooLow = priced && price < r.minListPrice;
+    const t = ROYALTY_US.thresholdUsd;
+    const raise = priced && price < t && t - price <= 3 ? ` At ${money(t)} KDP pays ${ROYALTY_US.highRate * 100}% instead of ${ROYALTY_US.lowRate * 100}%, about ${money(royaltyUsd(spec, p.interior.pages.length, t).royalty)} a copy.` : "";
     fields.push({
       id: "price",
       label: "List price (USD)",
@@ -217,7 +220,7 @@ function pricingPage(p: Project, format: FormatKind): SheetPage {
       kind: "text",
       source: format === "hardcover" ? "export" : "listing",
       missing: !priced ? "Set a price." : tooLow ? `KDP's minimum for this book is ${money(r.minListPrice)}.` : undefined,
-      hint: priced && !tooLow ? `KDP should show ${money(r.printCost)} to print and about ${money(r.royalty)} for you per copy. Other countries' prices fill themselves in.` : undefined,
+      hint: priced && !tooLow ? `KDP should show ${money(r.printCost)} to print and about ${money(r.royalty)} for you per copy.${raise} Other countries' prices fill themselves in.` : undefined,
     });
     if (format === "paperback")
       fields.push({

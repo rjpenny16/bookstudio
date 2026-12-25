@@ -359,7 +359,8 @@ export function offlineTask<T extends TaskName>(task: T, input: TaskInput<T>): T
         keywords: [...offlineKeywords(i.bookType, i.topic, i.audience), ...i.keywordIdeas, `${i.topic} gift`, `${i.topic} for ${i.audience}`, `${i.bookType} for ${i.audience}`].map((k) => k.toLowerCase().slice(0, 50)).filter((k, n, a) => k.trim() && a.indexOf(k) === n).slice(0, 7),
         categories: (i.categoryOptions ?? []).slice(0, 3),
         backCoverBlurb: offlineBlurb({ title, bookType: i.bookType, audience: i.audience, pageCount: i.pageCount, trim: i.trim }),
-        suggestedPriceUsd: i.pageCount > 150 ? 9.99 : 7.99,
+        // From $9.99 KDP pays 60% instead of 50%, which more than doubles what a book this size earns a copy. Few buyers pay that for a plain notebook.
+        suggestedPriceUsd: i.bookType === "notebook" ? 7.99 : 9.99,
       };
       return out as TaskOutput<T>;
     }

@@ -172,6 +172,24 @@ describe("KDP categories", () => {
     expect(kids).toContain("Children's Books > Activities, Crafts & Games > Activity Books");
   });
 
+  it.each([
+    ["coloring", "ocean animals coloring book", "Children's Books > Animals"],
+    ["coloring", "trucks and diggers coloring book", "Children's Books > Cars, Trains & Things That Go"],
+    ["coloring", "Easter bunny coloring book", "Children's Books > Holidays & Celebrations"],
+    ["coloring", "dinosaur coloring book", "Children's Books > Science, Nature & How It Works"],
+    ["activity", "alphabet and number tracing workbook", "Children's Books > Early Learning"],
+  ] as const)("files a children's %s book by its subject: %s", (bookType, topic, path) => {
+    const all = suggestCategories({ bookType, topic, audience: "kids ages 4-8" }, 50);
+    expect(all.slice(0, 3)).toContain(path);
+    expect(all.some((c) => /Grown-Ups/.test(c))).toBe(false);
+  });
+
+  it("files a coloring book for adults under Grown-Ups only", () => {
+    const all = suggestCategories({ bookType: "coloring", topic: "mandala coloring book", audience: "adults" }, 50);
+    expect(all[0]).toMatch(/Grown-Ups/);
+    expect(all.some((c) => c.startsWith("Children's"))).toBe(false);
+  });
+
   it("resolves proposed categories onto known ones", () => {
     const r = resolveCategories(["Books > Humor & Entertainment > Puzzles & Games > Sudoku", "Books > Fake > Thing", "sudoku"], ["Humor & Entertainment > Puzzles & Games > Logic & Brain Teasers"]);
     expect(r.categories).toEqual(["Humor & Entertainment > Puzzles & Games > Sudoku", "Humor & Entertainment > Puzzles & Games > Logic & Brain Teasers"]);

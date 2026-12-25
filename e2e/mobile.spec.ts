@@ -48,7 +48,7 @@ test("every screen fits a phone, and a book can be made and reviewed there", asy
   await expect(page.getByRole("button", { name: "Ready: export the package" })).toBeVisible();
 
   // Every workspace tab fits too; the studio's pages are one swipeable row, not a column as long as the book.
-  for (const tab of ["Brief", "Interior", "Cover", "Listing", "Quality", "Preflight", "Export"]) {
+  for (const tab of ["Upload to KDP", "Brief", "Interior", "Cover", "Listing", "Quality", "Preflight", "Export"]) {
     await page.getByRole("tab", { name: tab, exact: true }).click();
     expect(await overflow(page), tab).toBeLessThanOrEqual(0);
     if (tab === "Interior") {
