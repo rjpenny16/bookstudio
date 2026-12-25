@@ -7,6 +7,7 @@ import type { EpubImage } from "@/lib/render/epub";
 import { buildTextEpub } from "@/lib/render/epubText";
 import { publishSheet } from "@/lib/publish/sheet";
 import { createProject } from "@/lib/schema/factory";
+import { newId } from "@/lib/util/ids";
 import { editionDraft } from "@/lib/schema/formats";
 
 const story = "The lighthouse keeper was found at dawn.\nHis lamp was still warm.\n\nNobody had climbed the stairs since noon.\n\nExhibit 1: the logbook\nTurn the page and solve the word search.";
@@ -42,9 +43,10 @@ describe("text eBook blocks", () => {
     const chapter = blocks[2];
     expect(chapter).toMatchObject({ type: "chapter", kicker: "Chapter 1", title: "The Keeper" });
     if (chapter.type === "chapter") {
-      expect(chapter.paragraphs[0]).toBe("The lighthouse keeper was found at dawn. His lamp was still warm.");
-      expect(chapter.paragraphs).toHaveLength(3);
-      expect(chapter.paragraphs[2]).toMatch(/^Exhibit 1: the logbook/);
+      // Every line break starts a paragraph, as in the print layout.
+      expect(chapter.paragraphs[0]).toBe("The lighthouse keeper was found at dawn.");
+      expect(chapter.paragraphs).toHaveLength(5);
+      expect(chapter.paragraphs[3]).toBe("Exhibit 1: the logbook");
     }
     const puzzle = blocks[3];
     if (puzzle.type === "images") {
@@ -61,8 +63,8 @@ describe("text eBook blocks", () => {
     expect(sectionsToBlocks(p).omitted).toHaveLength(2);
   });
 
-  it("splits paragraphs on blank lines only", () => {
-    expect(paragraphs("a\nb\n\n\n c \r\n\r\nd")).toEqual(["a b", "c", "d"]);
+  it("splits paragraphs on every line break, as print does", () => {
+    expect(paragraphs("a\nb\n\n\n c \r\n\r\nd")).toEqual(["a", "b", "c", "d"]);
   });
 
   it("suggests a text eBook for story books and fixed layout otherwise", () => {
@@ -93,8 +95,8 @@ describe("reflowable EPUB", () => {
     const chapter = await zip.file("OEBPS/s0003.xhtml")!.async("string");
     expect(chapter).toContain('<link rel="stylesheet" type="text/css" href="style.css"/>');
     expect(chapter).toContain('<p class="kicker">Chapter 1</p><h2>The Keeper</h2>');
-    expect(chapter).toContain('<p class="first">The lighthouse keeper was found at dawn. His lamp was still warm.</p>');
-    expect(chapter.match(/<p[ >]/g)!.length).toBe(4); // kicker + 3 paragraphs
+    expect(chapter).toContain('<p class="first">The lighthouse keeper was found at dawn.</p>');
+    expect(chapter.match(/<p[ >]/g)!.length).toBe(6); // kicker + 5 paragraphs
     const puzzle = await zip.file("OEBPS/s0004.xhtml")!.async("string");
     expect(puzzle.match(/<img /g)).toHaveLength(puzzlePages.length);
     for (const i of puzzlePages) expect(zip.file(`OEBPS/images/p${String(i + 1).padStart(4, "0")}.jpg`)).not.toBeNull();
@@ -130,5 +132,70 @@ describe("text eBook preflight", () => {
     expect(plan()).toBe("35%");
     e.ebookSize.layout = "fixed";
     expect(plan()).toBe("70%");
+  });
+});
+
+describe("text eBook follows edits made on the Interior tab", () => {
+  const chapterPages = (p: ReturnType<typeof mystery>) => {
+    const id = p.interior.sections.find((s) => s.config.kind === "story")!.id;
+    return p.interior.pages.map((pg, i) => ({ pg, i })).filter((x) => x.pg.sectionId === id);
+  };
+  const types = (p: ReturnType<typeof mystery>) => sectionsToBlocks(p).blocks.map((b) => b.type);
+
+  it("keeps an untouched chapter as text", () => {
+    const plan = sectionsToBlocks(mystery());
+    expect(plan.blocks.some((b) => b.type === "chapter")).toBe(true);
+    expect(plan.asPictures).toEqual([]);
+  });
+
+  it("shows a chapter whose text was changed as pictures of its pages, not the old text", () => {
+    const p = mystery();
+    const story = chapterPages(p)[0].pg.elements.find((e) => e.type === "text" && e.name === "Story");
+    if (story?.type !== "text") throw new Error("no story text");
+    story.text = story.text.replace("dawn", "midnight");
+    const plan = sectionsToBlocks(p);
+    expect(plan.blocks.some((b) => b.type === "chapter")).toBe(false);
+    expect(plan.asPictures).toEqual(["Chapter 1: The Keeper"]);
+    const pics = plan.blocks.find((b) => b.type === "images" && b.label === "Chapter 1: The Keeper");
+    expect(pics?.type === "images" && pics.pageIndices).toEqual(chapterPages(p).map((x) => x.i));
+  });
+
+  it("shows a chapter with an added picture or text, or an edit marked on the canvas, as pictures", () => {
+    const added = mystery();
+    const pg = chapterPages(added)[1].pg;
+    pg.elements.push({ ...pg.elements[0], id: newId("el"), provenance: { origin: "user-upload" } });
+    expect(types(added)).not.toContain("chapter");
+
+    const moved = mystery();
+    const el = chapterPages(moved)[0].pg.elements[0];
+    el.provenance = { ...(el.provenance ?? { origin: "generated" }), humanEdited: true };
+    expect(types(moved)).not.toContain("chapter");
+  });
+
+  it("never repeats a chapter whose pages were split by an inserted page", () => {
+    const p = mystery();
+    const [first] = chapterPages(p);
+    p.interior.pages.splice(first.i + 1, 0, { id: newId("pg"), elements: [] });
+    const plan = sectionsToBlocks(p);
+    expect(plan.blocks.filter((b) => b.type === "chapter")).toHaveLength(0);
+    const chapterRuns = plan.blocks.filter((b) => b.type === "images" && b.label === "Chapter 1: The Keeper");
+    expect(chapterRuns).toHaveLength(2);
+    // Each chapter page appears once, in print order, with the inserted page between them.
+    const shown = plan.blocks.flatMap((b) => (b.type === "images" ? b.pageIndices : []));
+    expect(new Set(shown).size).toBe(shown.length);
+    expect(plan.asPictures).toEqual(["Chapter 1: The Keeper"]);
+  });
+
+  it("shows a chapter that lost a page of text as pictures instead of restoring the text", () => {
+    const p = mystery();
+    const [first] = chapterPages(p);
+    p.interior.pages.splice(first.i, 1);
+    expect(types(p)).not.toContain("chapter");
+    // Deleting a page that held no text loses nothing, so the chapter stays text.
+    const q = mystery();
+    const blank = chapterPages(q)[1];
+    expect(blank.pg.elements.some((e) => e.type === "text" && e.text.trim())).toBe(false);
+    q.interior.pages.splice(blank.i, 1);
+    expect(types(q)).toContain("chapter");
   });
 });

@@ -15,6 +15,8 @@ export interface BuiltEbook {
   layout: "fixed" | "text";
   /** Sections left out of a text eBook (writing space, the printed contents). */
   omitted: string[];
+  /** Prose sections shown as pictures because their pages were edited (text eBook only). */
+  asPictures: string[];
   pages: number;
   /** Page image size, pixels. */
   pageWidth: number;
@@ -89,7 +91,7 @@ export async function buildEbook(project: Project, preset: EbookImagePreset = "s
     toc,
   });
   onProgress?.("Done", 1);
-  return { epub, cover, layout: "fixed", omitted: [], pages: n, pageWidth: pages[0]?.width ?? 0, pageHeight: pages[0]?.height ?? 0 };
+  return { epub, cover, layout: "fixed", omitted: [], asPictures: [], pages: n, pageWidth: pages[0]?.width ?? 0, pageHeight: pages[0]?.height ?? 0 };
 }
 
 async function ebookCover(project: Project, images: Awaited<ReturnType<typeof loadImages>>) {
@@ -108,7 +110,7 @@ async function buildTextEbook(project: Project, preset: EbookImagePreset, images
   const epub = await buildTextEpub({ title: project.metadata.title || project.name, author: project.metadata.author, language: languageCode(project.metadata.language), cover: cover.image, blocks: plan.blocks, images: rendered });
   onProgress?.("Done", 1);
   const first = rendered.values().next().value as EpubImage | undefined;
-  return { epub, cover: cover.blob, layout: "text", omitted: plan.omitted, pages: project.interior.pages.length, pageWidth: first?.width ?? 0, pageHeight: first?.height ?? 0 };
+  return { epub, cover: cover.blob, layout: "text", omitted: plan.omitted, asPictures: plan.asPictures, pages: project.interior.pages.length, pageWidth: first?.width ?? 0, pageHeight: first?.height ?? 0 };
 }
 
 /** The interior with no bleed, for Kindle Create's PDF import if KDP turns down the EPUB. */

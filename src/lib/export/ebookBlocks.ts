@@ -1,5 +1,6 @@
-import type { GeneratorConfig } from "@/lib/generators/pages";
-import type { Project } from "@/lib/schema/project";
+import { generatePages, type GeneratorConfig } from "@/lib/generators/pages";
+import { styleOf } from "@/lib/generators/style";
+import type { Element, InteriorSection, Project } from "@/lib/schema/project";
 
 /**
  * A text (reflowable) eBook as a list of blocks, from the book's interior sections in
@@ -18,6 +19,8 @@ export interface EbookPlan {
   blocks: EbookBlock[];
   /** Labels of sections left out (writing space, the printed contents). */
   omitted: string[];
+  /** Labels of prose sections shown as pictures of their pages, because their pages no longer match their text. */
+  asPictures: string[];
 }
 
 type Kind = GeneratorConfig["kind"];
@@ -28,13 +31,43 @@ const LEFT_OUT = new Set<Kind>(["lined", "dot-grid", "graph", "handwriting", "mu
 /** Sections that are prose. */
 const TEXT_KINDS = new Set<Kind>(["story", "text-page", "title-page", "section-divider", "journal-prompts"]);
 
-/** Paragraphs from text with blank lines between them; single line breaks inside a paragraph become spaces. */
+/** Paragraphs as the print layout sets them: every line break starts a new paragraph. */
 export const paragraphs = (body: string) =>
   body
     .replace(/\r\n?/g, "\n")
-    .split(/\n\s*\n/)
-    .map((p) => p.replace(/\s*\n\s*/g, " ").trim())
+    .split(/\n/)
+    .map((p) => p.trim())
     .filter(Boolean);
+
+/** The words a set of elements shows, lower case, without punctuation: line wrapping and layout don't change them. */
+const shownWords = (els: Element[]) =>
+  els
+    .flatMap((e) => (e.type === "text" ? e.text.split(/\s+/) : []))
+    .map((w) => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ""))
+    .filter(Boolean);
+
+/**
+ * Whether a prose section's pages still show what its source text prints. The eBook takes
+ * prose from the source, so pages edited on the Interior tab (text changed, elements added,
+ * pages split, moved, duplicated or deleted) must not be replaced by it. The section is
+ * generated again and its words compared with the words on the pages now; anything added by
+ * hand or marked as edited counts as a change.
+ */
+function matchesSource(project: Pick<Project, "interior" | "spec" | "assets">, section: InteriorSection, run: number[], sectionPages: number): boolean {
+  if (run.length !== sectionPages) return false;
+  const els = run.flatMap((i) => project.interior.pages[i].elements);
+  if (els.some((e) => e.provenance?.origin === "human" || e.provenance?.origin === "user-upload" || e.provenance?.humanEdited)) return false;
+  if (section.config.kind === "text-page" && section.config.picture) return false;
+  let fresh: Element[];
+  try {
+    fresh = generatePages(section.config, { spec: project.spec, pageCountHint: project.interior.pages.length, style: styleOf(project), assets: project.assets }).flatMap((pg) => pg.elements);
+  } catch {
+    return false;
+  }
+  const a = shownWords(fresh);
+  const b = shownWords(els);
+  return a.length === b.length && a.every((w, k) => w === b[k]);
+}
 
 function textBlock(cfg: GeneratorConfig): EbookBlock | null {
   switch (cfg.kind) {
@@ -53,12 +86,21 @@ function textBlock(cfg: GeneratorConfig): EbookBlock | null {
   }
 }
 
-/** Walk the pages in order, one block per run of pages from the same section. */
-export function sectionsToBlocks(project: Pick<Project, "interior">): EbookPlan {
+/**
+ * Walk the pages in order, one block per run of pages from the same section. Prose whose
+ * pages still match its source becomes text; prose that was edited, or whose pages were
+ * split up, becomes pictures of the pages in their place, so the eBook says what the print
+ * book says and nothing is repeated.
+ */
+export function sectionsToBlocks(project: Pick<Project, "interior" | "spec" | "assets">): EbookPlan {
   const sections = new Map(project.interior.sections.map((s) => [s.id, s]));
   const blocks: EbookBlock[] = [];
   const omitted: string[] = [];
+  const asPictures: string[] = [];
   const pages = project.interior.pages;
+  const pageCount = new Map<string, number>();
+  for (const pg of pages) if (pg.sectionId) pageCount.set(pg.sectionId, (pageCount.get(pg.sectionId) ?? 0) + 1);
+  const once = (list: string[], label: string) => void (list.includes(label) || list.push(label));
   for (let i = 0; i < pages.length; ) {
     const sid = pages[i].sectionId;
     let j = i + 1;
@@ -66,14 +108,19 @@ export function sectionsToBlocks(project: Pick<Project, "interior">): EbookPlan 
     const section = sid ? sections.get(sid) : undefined;
     const kind = section?.config.kind;
     const indices = Array.from({ length: j - i }, (_, k) => i + k);
-    if (section && kind && LEFT_OUT.has(kind)) omitted.push(section.label);
+    const pictures = () => blocks.push({ type: "images", label: section?.label ?? "Pages", pageIndices: indices });
+    if (section && kind && LEFT_OUT.has(kind)) once(omitted, section.label);
     else if (section && kind && TEXT_KINDS.has(kind)) {
-      const b = textBlock(section.config);
+      const b = matchesSource(project, section, indices, pageCount.get(section.id) ?? 0) ? textBlock(section.config) : null;
       if (b) blocks.push(b);
-    } else blocks.push({ type: "images", label: section?.label ?? "Pages", pageIndices: indices });
+      else {
+        once(asPictures, section.label);
+        pictures();
+      }
+    } else pictures();
     i = j;
   }
-  return { blocks, omitted };
+  return { blocks, omitted, asPictures };
 }
 
 /** Words of prose in the book (story chapters and text pages), to choose a text eBook by default. */
