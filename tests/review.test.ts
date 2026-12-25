@@ -123,7 +123,7 @@ describe("regenerate with feedback", () => {
     expect(cfg.kind === "journal-prompts" && cfg.prompts[0]).toMatch(/quietest five minutes/);
     expect(cfg.kind === "journal-prompts" && cfg.aiRunId).toBe("run_x");
     expect(pagesOf(r.project, sec.id).length).toBe(pagesOf(p, sec.id).length);
-    expect(r.summary).toMatch(/Rewrote 1 of \d+ item\(s\); kept \d+ earlier/);
+    expect(r.summary).toMatch(/Rewrote 1 of \d+ items; kept \d+ earlier/);
   });
 
   it("refuses sections with nothing to regenerate", async () => {

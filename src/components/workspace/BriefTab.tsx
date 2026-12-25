@@ -125,7 +125,7 @@ export function BriefTab() {
                   return (
                     <li key={o.title} className="stack" style={{ gap: 2 }}>
                       <strong>{o.title}</strong>
-                      {o.why && <span className="muted" style={{ fontSize: 12 }}>{o.why}</span>}
+                      {o.why && <span className="muted" style={{ fontSize: 13 }}>{o.why}</span>}
                       <button className="btn btn-sm" style={{ alignSelf: "flex-start" }} disabled={busy || current} aria-label={current ? `${o.title} is the current title` : `Use the title ${o.title}`} onClick={() => chooseTitle(o)}>
                         {current ? "Current title" : "Use this title"}
                       </button>

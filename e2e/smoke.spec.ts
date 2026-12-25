@@ -375,9 +375,8 @@ test("one-click start builds a book and the Review & Publish screen exports it",
   const detected = page.getByLabel("Detected setup");
   await expect(detected).toContainText("Puzzle book");
   await expect(detected).toContainText('8.5" x 11"');
-  await expect(detected).toContainText("large print reads best");
-  await expect(page.getByLabel("Cost estimate")).toContainText("no model calls");
-  await page.getByText("Advanced").click();
+  await detected.click();
+  await expect(page.getByText(/large print reads best/)).toBeVisible();
   await page.getByLabel("Pages", { exact: true }).fill("100");
   await page.getByLabel("Author / pen name").fill("Ada Writer");
   await expect(detected).toContainText("100 pages");
@@ -387,13 +386,13 @@ test("one-click start builds a book and the Review & Publish screen exports it",
   // Autopilot runs by itself and opens the Review & Publish screen.
   await expect(page).toHaveURL(/\/projects\/prj_\w+#review/, { timeout: 90_000 });
   await expect(page.getByRole("tab", { name: "Review & Publish" })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByText("100 pages ·")).toBeVisible();
+  await expect(page.getByRole("tabpanel").getByText("100 pages, 8.5")).toBeVisible();
   await expect(page.getByRole("img", { name: "Front cover" })).toBeVisible();
 
   // Flip through a section.
   const sections = page.getByRole("tablist", { name: "Book sections" });
   await sections.getByRole("tab", { name: /^Warm-Up \d+$/ }).click();
-  await expect(page.getByText(/^Warm-Up: 1 of \d+ · book page \d+$/)).toBeVisible();
+  await expect(page.getByText(/^Warm-Up: 1 of \d+ \(book page \d+\)$/)).toBeVisible();
   await page.getByRole("button", { name: "Next page" }).click();
   await expect(page.getByText(/^Warm-Up: 2 of \d+/)).toBeVisible();
 
@@ -403,7 +402,7 @@ test("one-click start builds a book and the Review & Publish screen exports it",
   await page.getByRole("button", { name: 'Regenerate "Warm-Up"' }).click();
   await expect(page.getByRole("status").filter({ hasText: /Difficulty: easy → medium/ })).toBeVisible();
   expect(await page.getByRole("img", { name: /^Book page/ }).getAttribute("alt")).toBe(before);
-  await expect(page.getByText("100 pages ·")).toBeVisible();
+  await expect(page.getByRole("tabpanel").getByText("100 pages, 8.5")).toBeVisible();
 
   // Restyle the cover and rewrite the listing from feedback (offline heuristics).
   await page.getByLabel("Feedback for the cover").fill("more playful and bright");
@@ -524,10 +523,13 @@ test("projects can be searched, sorted and duplicated, and a book reopens on the
   await page.getByRole("button", { name: "Duplicate Zeta Log" }).first().click();
   await expect(page.getByText("Zeta Log (copy)").first()).toBeVisible();
   await page.getByLabel("Search projects").fill("alpha notes");
-  await expect(page.getByRole("link", { name: /Alpha Notes/ })).toHaveCount(await page.locator(".project-card").count());
+  const books = page.getByRole("region", { name: "Your books" }).getByRole("article");
+  await expect(books).toHaveCount(1);
+  await expect(books.getByRole("link", { name: /Alpha Notes/ })).toHaveCount(1);
   await page.getByLabel("Search projects").fill("no such book");
-  await expect(page.getByText(/No projects match/)).toBeVisible();
+  await expect(page.getByText(/No books match/)).toBeVisible();
   await page.getByRole("button", { name: "Clear search" }).click();
   await page.getByLabel("Sort projects").selectOption("title");
-  await expect(page.locator(".project-card").first()).toContainText("Alpha Notes");
+  await expect(books).toHaveCount(3);
+  await expect(books.first()).toContainText("Alpha Notes");
 });

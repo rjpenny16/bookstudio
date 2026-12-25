@@ -136,7 +136,7 @@ function Library({ onClose, project, palette, onPalette, onUse, onUseSaved, busy
           <h2 id="library-title" style={{ margin: 0 }}>
             Cover template library
           </h2>
-          <p className="muted" style={{ margin: "2px 0 0", fontSize: 12 }}>
+          <p className="muted" style={{ margin: "2px 0 0", fontSize: 13 }}>
             Previews use this book&apos;s title and the palette below. Save a finished cover to &ldquo;My templates&rdquo; to reuse it across a series.
           </p>
         </div>
@@ -184,7 +184,7 @@ function Library({ onClose, project, palette, onPalette, onUse, onUseSaved, busy
                     {current === t.id && <span className="badge badge-info">Current</span>}
                   </div>
                   <small className="muted">{t.description}</small>
-                  {t.tags.length > 0 && <small className="muted">{t.tags.map((g) => TEMPLATE_TAGS.find((x) => x.id === g)?.label).join(" · ")}</small>}
+                  {t.tags.length > 0 && <small className="muted">{t.tags.map((g) => TEMPLATE_TAGS.find((x) => x.id === g)?.label).join(", ")}</small>}
                   <button className="btn btn-sm btn-primary" disabled={busy || disabled} onClick={() => onUse(t.id)} aria-label={`Use ${t.name}`}>
                     Use this design
                   </button>
@@ -229,8 +229,8 @@ function Library({ onClose, project, palette, onPalette, onUse, onUseSaved, busy
                       {current === `${SAVED_TEMPLATE_PREFIX}${t.id}` && <span className="badge badge-info">Current</span>}
                     </div>
                     <small className="muted">
-                      Saved for {round(ptToIn(t.source.trimW), 2)}&quot; × {round(ptToIn(t.source.trimH), 2)}&quot; · {new Date(t.createdAt).toLocaleDateString()}
-                      {t.assets.length ? ` · ${t.assets.length} image${t.assets.length === 1 ? "" : "s"}` : ""}
+                      Saved for {round(ptToIn(t.source.trimW), 2)}&quot; × {round(ptToIn(t.source.trimH), 2)}&quot;, {new Date(t.createdAt).toLocaleDateString()}
+                      {t.assets.length ? `, ${t.assets.length} image${t.assets.length === 1 ? "" : "s"}` : ""}
                     </small>
                     <button className="btn btn-sm btn-primary" disabled={busy} onClick={() => onUseSaved(t)} aria-label={`Apply ${t.name}`}>
                       Apply to this book

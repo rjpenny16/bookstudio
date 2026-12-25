@@ -7,6 +7,7 @@ import type { Element, Project } from "@/lib/schema/project";
 import { contrastRatio, LARGE_TEXT_CONTRAST, TEXT_CONTRAST } from "@/lib/util/color";
 import type { Severity } from "./content";
 import { coverKey } from "./coverScore";
+import { plural } from "@/lib/util/text";
 
 /**
  * Rule-based design checks that need no model: text contrast on the cover,
@@ -81,14 +82,14 @@ export function checkDesign(project: Project): DesignNote[] {
       if (first < 0) first = i;
     }
   });
-  if (tiny) notes.push({ area: "interior", severity: "medium", pageIndex: first, issue: `${tiny} page(s) have text smaller than 6 pt.`, suggestion: "Text under 6 pt is hard to read in print; 9-12 pt suits body text, 14 pt+ for large print." });
+  if (tiny) notes.push({ area: "interior", severity: "medium", pageIndex: first, issue: `${plural(tiny, "page")} with text smaller than 6 pt.`, suggestion: "Text under 6 pt is hard to read in print; 9-12 pt suits body text, 14 pt+ for large print." });
 
   // Large print promises 14 pt or more on every page a reader works in.
   const stats = interiorStats(project);
   const largePrint = stats.largePrint || /large[- ]print|low vision/i.test(`${project.metadata.title} ${project.metadata.subtitle}`);
   if (largePrint && stats.pagesUnderLargePrint) {
     const at = project.interior.pages.findIndex((p) => !p.generator?.kind?.endsWith("-solutions") && p.elements.some((e) => e.type === "text" && e.text.trim() && e.name !== SQUARE_NUMBER && e.fontSize < LARGE_PRINT_MIN_PT));
-    notes.push({ area: "interior", severity: "medium", pageIndex: at, issue: `${stats.pagesUnderLargePrint} page(s) of a large-print book have text under ${LARGE_PRINT_MIN_PT} pt (smallest ${stats.minReaderPt} pt).`, suggestion: "Large-print readers expect 14 pt or more on every page they read; enlarge labels and word lists." });
+    notes.push({ area: "interior", severity: "medium", pageIndex: at, issue: `${plural(stats.pagesUnderLargePrint, "page")} of a large-print book with text under ${LARGE_PRINT_MIN_PT} pt (smallest ${stats.minReaderPt} pt).`, suggestion: "Large-print readers expect 14 pt or more on every page they read; enlarge labels and word lists." });
   }
   if (stats.dividers >= 2 && stats.dividersOnRecto < stats.dividers)
     notes.push({ area: "interior", severity: "low", issue: `${stats.dividers - stats.dividersOnRecto} of ${stats.dividers} section dividers open on a left-hand page.`, suggestion: "Parts of a printed book usually open on a right-hand page; add a blank page before those dividers." });

@@ -3,14 +3,18 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
+import { coverGeometry } from "@/lib/kdp/geometry";
 import { runPreflight, type Issue } from "@/lib/preflight";
 import { loadProject, saveProject } from "@/lib/storage/db";
 import { useProjectStore } from "@/lib/storage/store";
+import { coverDye } from "@/lib/ui/dye";
+import { useDye } from "@/lib/ui/useDye";
 import { BriefTab } from "./BriefTab";
 import { CoverTab } from "./CoverTab";
 import { ExportTab } from "./ExportTab";
 import { InteriorTab } from "./InteriorTab";
 import { ListingTab } from "./ListingTab";
+import { PageThumb } from "./PageThumb";
 import { PreflightTab } from "./PreflightTab";
 import { QualityTab } from "./QualityTab";
 import { ReviewTab } from "./ReviewTab";
@@ -18,17 +22,34 @@ import { UploadTab } from "./UploadTab";
 
 export type TabId = "review" | "upload" | "brief" | "interior" | "cover" | "listing" | "quality" | "preflight" | "export";
 
-const TABS: { id: TabId; label: string }[] = [
-  { id: "review", label: "Review & Publish" },
-  { id: "upload", label: "Upload to KDP" },
-  { id: "brief", label: "Brief" },
-  { id: "interior", label: "Interior" },
-  { id: "cover", label: "Cover" },
-  { id: "listing", label: "Listing" },
-  { id: "quality", label: "Quality" },
-  { id: "preflight", label: "Preflight" },
-  { id: "export", label: "Export" },
+/** In the order a book goes through them. */
+const PARTS: { label: string; tabs: { id: TabId; label: string }[] }[] = [
+  {
+    label: "Make",
+    tabs: [
+      { id: "brief", label: "Brief" },
+      { id: "interior", label: "Interior" },
+      { id: "cover", label: "Cover" },
+      { id: "listing", label: "Listing" },
+    ],
+  },
+  {
+    label: "Check",
+    tabs: [
+      { id: "review", label: "Review & Publish" },
+      { id: "quality", label: "Quality" },
+      { id: "preflight", label: "Preflight" },
+    ],
+  },
+  {
+    label: "Publish",
+    tabs: [
+      { id: "export", label: "Export" },
+      { id: "upload", label: "Upload to KDP" },
+    ],
+  },
 ];
+const TABS = PARTS.flatMap((p) => p.tabs);
 
 /** The tab each project was last left on, so reopening a book returns to where you were. */
 const tabKey = (id: string) => `bookstudio:tab:${id}`;
@@ -123,6 +144,15 @@ export function Workspace() {
     return () => window.removeEventListener("keydown", onKey);
   }, [undo, redo]);
 
+  const cover = project?.cover;
+  const dye = useMemo(() => (cover ? coverDye(cover) : null), [cover]);
+  useDye(dye);
+
+  // On a phone the tabs scroll sideways: keep the open one in view.
+  useEffect(() => {
+    if (status === "ready") document.getElementById(`tab-${tab}`)?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [tab, status]);
+
   const deferred = useDeferredValue(project);
   const report = useMemo(() => (deferred ? runPreflight(deferred) : null), [deferred]);
 
@@ -162,10 +192,12 @@ export function Workspace() {
   if (status === "missing" || !project)
     return (
       <div className="page">
-        <h1>Project not found</h1>
+        <div className="page-head">
+          <h1>Project not found</h1>
+        </div>
         <p>It may have been deleted, or it lives in another browser. Projects are stored in the browser, with a backup on the computer running BookStudio.</p>
         <div className="row">
-          <Link className="btn" href="/">
+          <Link className="btn btn-primary" href="/">
             Back to projects
           </Link>
           <Link className="btn" href="/settings">
@@ -178,47 +210,55 @@ export function Workspace() {
   const blocking = report?.blocking ?? 0;
   const warnings = report?.checks.filter((c) => c.status === "warn").length ?? 0;
   const saved = savedAt === project.updatedAt;
+  const cg = coverGeometry(project.spec, project.interior.pages.length);
+  const studio = tab === "interior" || tab === "cover";
 
   return (
     <div>
-      <header className="ws-head">
-        <Link href="/" className="btn btn-ghost btn-sm" aria-label="Back to projects">
-          ←
-        </Link>
-        <h1 className="ws-title" title={project.name}>
-          {project.metadata.title || project.name}
-        </h1>
-        <span className="badge">
-          {project.spec.widthIn}" × {project.spec.heightIn}" · {project.interior.pages.length} pp
-        </span>
-        <button className={`badge ${blocking ? "badge-fail" : warnings ? "badge-warn" : "badge-pass"}`} style={{ cursor: "pointer" }} onClick={() => selectTab("preflight")} aria-label={`Preflight: ${report?.passed} of ${report?.total} checks pass`}>
-          Preflight {report?.passed}/{report?.total}
-          {blocking ? ` · ${blocking} blocking` : warnings ? ` · ${warnings} ${warnings === 1 ? "warning" : "warnings"}` : " ✓"}
-        </button>
-        <span className="spacer" />
-        <span className="muted" style={{ fontSize: 12 }} aria-live="polite" title="Changes save automatically in this browser (Ctrl+S saves now)">
-          {saved ? "Saved" : "Saving…"}
-        </span>
-        <div className="btn-group">
-          <button className="btn btn-sm" onClick={undo} disabled={!canUndo} title="Undo (Ctrl+Z)">
-            Undo
+      <div className="ws-band">
+        <header className="ws-head">
+          <button className="ws-cover" style={{ ["--ratio" as string]: `${cg.trimW / cg.trimH}` }} onClick={() => selectTab("cover")} aria-label="Go to the cover">
+            <PageThumb elements={project.cover.elements} widthPt={cg.trimW} heightPt={cg.trimH} originX={-cg.front.x} originY={-cg.front.y} background={project.cover.background} assets={project.assets} px={44} alt="" />
           </button>
-          <button className="btn btn-sm" onClick={redo} disabled={!canRedo} title="Redo (Ctrl+Shift+Z)">
-            Redo
+          <h1 className="ws-title" title={project.name}>
+            {project.metadata.title || project.name}
+          </h1>
+          <span className="ws-size">
+            {project.interior.pages.length} pages, {project.spec.widthIn}&quot; × {project.spec.heightIn}&quot;
+          </span>
+          <span className="spacer" />
+          <span className="ws-saved" aria-live="polite" title="Changes save automatically in this browser (Ctrl+S saves now)">
+            {saved ? "Saved" : "Saving…"}
+          </span>
+          <button className="badge ws-checks" style={{ ["--state" as string]: `var(--${blocking ? "fail" : warnings ? "warn" : "pass"})` }} onClick={() => selectTab("preflight")} aria-label={`Preflight: ${report?.passed} of ${report?.total} checks pass`}>
+            {blocking ? `${blocking} to fix` : warnings ? `${warnings} ${warnings === 1 ? "warning" : "warnings"}` : "Passes KDP's rules"}
           </button>
-        </div>
-      </header>
-      <div className="ws-tabs">
-        <div className="tabs" role="tablist" aria-label="Project sections" onKeyDown={onTabKey}>
-          {TABS.map((t) => (
-            <button key={t.id} role="tab" id={`tab-${t.id}`} aria-controls={`panel-${t.id}`} aria-selected={tab === t.id} tabIndex={tab === t.id ? 0 : -1} className="tab" onClick={() => selectTab(t.id)}>
-              {t.label}
-              {t.id === "preflight" && blocking > 0 && <span className="badge badge-fail" style={{ marginLeft: 6 }}>{blocking}</span>}
+          <div className="btn-group">
+            <button className="btn btn-sm" onClick={undo} disabled={!canUndo} title="Undo (Ctrl+Z)">
+              Undo
             </button>
-          ))}
+            <button className="btn btn-sm" onClick={redo} disabled={!canRedo} title="Redo (Ctrl+Shift+Z)">
+              Redo
+            </button>
+          </div>
+        </header>
+        <div className="ws-tabs">
+          <div className="tabs" role="tablist" aria-label="Project sections" onKeyDown={onTabKey}>
+            {PARTS.map((part) => (
+              <div key={part.label} className="tab-part" role="presentation">
+                <span aria-hidden>{part.label}</span>
+                {part.tabs.map((t) => (
+                  <button key={t.id} role="tab" id={`tab-${t.id}`} aria-controls={`panel-${t.id}`} aria-selected={tab === t.id} tabIndex={tab === t.id ? 0 : -1} className="tab" onClick={() => selectTab(t.id)}>
+                    {t.label}
+                    {t.id === "preflight" && blocking > 0 && <span className="badge badge-fail">{blocking}</span>}
+                  </button>
+                ))}
+              </div>
+            ))}
+          </div>
         </div>
       </div>
-      <section className="ws-body" role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
+      <section className={`ws-body${studio ? " studio-open" : ""}`} role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
         {tab === "review" && report && <ReviewTab report={report} onGo={selectTab} />}
         {tab === "upload" && report && <UploadTab key={project.id} report={report} onGo={selectTab} />}
         {tab === "brief" && <BriefTab />}

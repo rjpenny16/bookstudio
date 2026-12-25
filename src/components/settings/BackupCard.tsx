@@ -6,6 +6,7 @@ import type { Project } from "@/lib/schema/project";
 import { getValue, listProjects, saveProject, setValue, type ProjectSummary } from "@/lib/storage/db";
 import { syncBackups } from "@/lib/storage/backupSync";
 import { backupHealth } from "@/lib/storage/mirror";
+import { plural } from "@/lib/util/text";
 
 interface BackupSummary {
   id: string;
@@ -75,7 +76,7 @@ export function BackupCard() {
         await saveProject(migrateProject((await res.json()) as Project));
       }
       for (const key of keys) await setValue(key, list?.values[key]?.value);
-      setNote(`Restored ${[ids.length && `${ids.length} project(s)`, keys.length && keys.map((k) => VALUE_LABELS[k] ?? k).join(", ")].filter(Boolean).join(" and ")}.`);
+      setNote(`Restored ${[ids.length && plural(ids.length, "project"), keys.length && keys.map((k) => VALUE_LABELS[k] ?? k).join(", ")].filter(Boolean).join(" and ")}.`);
       await refresh();
     } catch (e) {
       setNote(e instanceof Error ? e.message : String(e));
@@ -96,7 +97,7 @@ export function BackupCard() {
       {list && (
         <>
           <p style={{ margin: 0, fontSize: 13 }}>
-            {list.projects.length} project(s) backed up, {list.projects.reduce((n, p) => n + p.bytes, 0) > 0 ? size(list.projects.reduce((n, p) => n + p.bytes, 0)) : "nothing yet"}.
+            {plural(list.projects.length, "project")} backed up, {list.projects.reduce((n, p) => n + p.bytes, 0) > 0 ? size(list.projects.reduce((n, p) => n + p.bytes, 0)) : "nothing yet"}.
           </p>
           {restorable.length + missingValues.length === 0 ? (
             <div className="notice notice-pass">Everything in the backup is in this browser too.</div>

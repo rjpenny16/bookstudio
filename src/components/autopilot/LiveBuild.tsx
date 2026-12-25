@@ -29,12 +29,12 @@ export function LiveBuild({ project, hasCover, max = Infinity }: { project: Proj
         ) : (
           <div className="page-thumb-ph" style={{ ["--ratio" as string]: `${cg.trimW / cg.trimH}` }} aria-label="Cover not designed yet" />
         )}
-        <p className="muted" style={{ fontSize: 12, margin: "6px 0 0" }}>
+        <p className="field-hint" style={{ margin: "8px 0 0" }}>
           {hasCover ? project.metadata.title : "Cover comes after the listing"}
         </p>
       </div>
       <div className="stack" style={{ gap: 6 }}>
-        <span className="muted" style={{ fontSize: 12 }}>
+        <span className="field-hint">
           {n} pages in {project.interior.sections.length} parts
         </span>
         <div className="live-pages" role="list" aria-label="Pages so far">
@@ -42,7 +42,7 @@ export function LiveBuild({ project, hasCover, max = Infinity }: { project: Proj
             <figure key={project.interior.pages[i].id} role="listitem">
               <PageThumb elements={project.interior.pages[i].elements} widthPt={g.trimW} heightPt={g.trimH} assets={project.assets} px={84} alt={`Page ${i + 1}`} />
               <figcaption title={label}>
-                {i + 1} · {label}
+                {i + 1} {label}
               </figcaption>
             </figure>
           ))}

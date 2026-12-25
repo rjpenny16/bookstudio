@@ -19,7 +19,7 @@ export function PreflightTab({ report, onGo }: { report: PreflightReport; onGo: 
       <div className="card">
         <div className="row-between" style={{ marginBottom: 6 }}>
           <h2 style={{ margin: 0 }}>KDP preflight</h2>
-          <span className="muted" style={{ fontSize: 12 }}>
+          <span className="muted" style={{ fontSize: 13 }}>
             Rules {report.rulesVersion}
           </span>
         </div>
@@ -71,7 +71,7 @@ export function PreflightTab({ report, onGo }: { report: PreflightReport; onGo: 
       <aside className="stack sticky-aside">
         <div className="card row" style={{ gap: 16 }}>
           <div className="score-ring" style={{ ["--p" as string]: pct }} role="img" aria-label={`${report.passed} of ${report.total} checks passed`}>
-            <span>
+            <span className="fraction">
               {report.passed}/{report.total}
             </span>
           </div>

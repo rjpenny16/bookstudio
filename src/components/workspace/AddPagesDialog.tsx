@@ -8,6 +8,7 @@ import { styleOf } from "@/lib/generators/style";
 import type { Asset, ModelRun, Page, Project } from "@/lib/schema/project";
 import { fileToAsset } from "@/lib/storage/assets";
 import { CommitTextarea } from "@/components/ui/CommitTextarea";
+import { plural } from "@/lib/util/text";
 
 interface Props {
   open: boolean;
@@ -266,7 +267,7 @@ export function AddPagesDialog({ open, onClose, project, currentIndex, onInsert 
             <label className="check">
               <input type="checkbox" checked={cfg.solutions} onChange={(e) => set({ solutions: e.target.checked })} /> Include answer key
             </label>
-            <span className="muted" style={{ fontSize: 12 }}>
+            <span className="muted" style={{ fontSize: 13 }}>
               Seed {cfg.seed} (same seed, same puzzles)
             </span>
             <button className="btn btn-sm" onClick={() => set({ seed: randomSeed() })}>
@@ -439,7 +440,7 @@ export function AddPagesDialog({ open, onClose, project, currentIndex, onInsert 
       </div>
       <div className="modal-foot">
         <span className="muted" style={{ marginRight: "auto", alignSelf: "center" }}>
-          ≈ {est} page{est === 1 ? "" : "s"} → {project.interior.pages.length + est} total
+          About {plural(est, "page")}, {project.interior.pages.length + est} in total
         </span>
         <button className="btn" onClick={onClose}>
           Cancel

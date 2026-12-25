@@ -8,9 +8,10 @@ import { estimateMonthlySales } from "@/lib/research";
 import { calibrationPoints, CURVE_KEY, fitSalesCurve, MIN_POINTS, type SalesCurve } from "@/lib/research/calibrate";
 import { aggregate, asinOf, importSalesCsv, projectForSale, SAMPLE_SALES, type SaleRow } from "@/lib/research/sales";
 import { deleteValue, getValue, listProjects, setValue, type ProjectSummary } from "@/lib/storage/db";
+import { plural } from "@/lib/util/text";
 
 const KEY = "sales:rows";
-const money = (r: Record<string, number>) => Object.entries(r).map(([c, v]) => `${v.toFixed(2)} ${c}`).join(" · ") || "0.00";
+const money = (r: Record<string, number>) => Object.entries(r).map(([c, v]) => `${v.toFixed(2)} ${c}`).join(", ") || "0.00";
 
 export default function Sales() {
   const [rows, setRows] = useState<SaleRow[] | null>(null);
@@ -48,12 +49,12 @@ export default function Sales() {
       const points = calibrationPoints(rows, books);
       const c = fitSalesCurve(points);
       if (!c) {
-        setMsg({ kind: "fail", text: `Found ${points.length} book-month(s) with both US sales and a sales rank; at least ${MIN_POINTS} are needed for a fit that means anything. Import more months of reports and try again.` });
+        setMsg({ kind: "fail", text: `Found ${plural(points.length, "book-month")} with both US sales and a sales rank; at least ${MIN_POINTS} are needed for a fit that means anything. Import more months of reports and try again.` });
         return;
       }
       await setValue(CURVE_KEY, c);
       setCurve(c);
-      setMsg({ kind: "pass", text: `Fitted from ${c.n} book-months across ${c.books} book(s). Research estimates now use it.` });
+      setMsg({ kind: "pass", text: `Fitted from ${c.n} book-months across ${plural(c.books, "book")}. Research estimates now use it.` });
     } catch (e) {
       setMsg({ kind: "fail", text: e instanceof Error ? e.message : String(e) });
     } finally {
@@ -109,7 +110,7 @@ export default function Sales() {
             {curve ? (
               <>
                 <p className="muted" style={{ margin: 0 }}>
-                  Fitted to your books ({curve.n} book-months across {curve.books} book(s), R² {curve.r2.toFixed(2)}, {curve.fittedAt.slice(0, 10)}). Research boards use it in place of the generic curve.
+                  Fitted to your books ({curve.n} book-months across {plural(curve.books, "book")}, R² {curve.r2.toFixed(2)}, {curve.fittedAt.slice(0, 10)}). Research boards use it in place of the generic curve.
                 </p>
                 <table className="table">
                   <thead><tr><th>Best Sellers Rank</th><th className="num">Your books (est.)</th><th className="num">Generic curve</th></tr></thead>
@@ -119,7 +120,7 @@ export default function Sales() {
                       return (
                         <tr key={bsr}>
                           <td>{bsr.toLocaleString()}</td>
-                          <td className="num">~{mine.value.toLocaleString()} a month <span className="muted" style={{ fontSize: 11 }}>({mine.interval95[0].toLocaleString()}–{mine.interval95[1].toLocaleString()})</span></td>
+                          <td className="num">~{mine.value.toLocaleString()} a month <span className="muted" style={{ fontSize: 13 }}>({mine.interval95[0].toLocaleString()}–{mine.interval95[1].toLocaleString()})</span></td>
                           <td className="num">~{estimateMonthlySales(bsr)!.value.toLocaleString()} a month</td>
                         </tr>
                       );
@@ -162,7 +163,7 @@ export default function Sales() {
                     const p = projectFor(t);
                     return (
                       <tr key={t.title}>
-                        <td>{t.title}<div className="muted" style={{ fontSize: 11 }}>{t.asin}</div></td>
+                        <td>{t.title}<div className="muted" style={{ fontSize: 13 }}>{t.asin}</div></td>
                         <td className="num">{t.units}</td>
                         <td className="num">{money(t.royalty)}</td>
                         <td>{p ? <Link href={`/projects/${p.id}`}>Open project</Link> : <span className="muted">not linked</span>}</td>

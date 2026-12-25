@@ -31,6 +31,7 @@ import type { DirectionStage } from "./chat";
 import { isArtKind, isForKids, undrawnSubject } from "./pictures";
 import { checkTitleIdeas, mysteryAvoid, mysteryContents, sectionContents, titleRequest } from "./titles";
 import { assembleMystery, caseFile, editMystery, mysterySizing, mysteryStyle, planMystery, writeMystery, type MysteryAsk } from "./mystery";
+import { plural } from "@/lib/util/text";
 
 /**
  * The publishing agent. It is a deterministic workflow with model calls inside
@@ -229,7 +230,7 @@ export async function runAutopilot(
       const r = await planMystery(ask, z, { ...mi, feedback: direction("plan") });
       notes.push(...r.notes);
       const clues = r.plan.chapters.reduce((n, c) => n + c.clues.length, 0);
-      return [r, `${r.plan.caseTitle}: ${r.plan.suspects.length} suspects, ${r.plan.chapters.length} chapters, ${clues} clues${r.problems.length ? `, ${r.problems.length} fair-play note(s)` : ", fair-play check passed"}`];
+      return [r, `${r.plan.caseTitle}: ${r.plan.suspects.length} suspects, ${r.plan.chapters.length} chapters, ${clues} clues${r.problems.length ? `, ${plural(r.problems.length, "fair-play note")}` : ", fair-play check passed"}`];
     });
     const plan = planned.plan;
     const run = <T, R>(items: T[], fn: (item: T, index: number) => Promise<R>) => pool(items, limits.concurrency, fn);
@@ -244,8 +245,8 @@ export async function runAutopilot(
     const edited = await step("check", async () => {
       const e = await editMystery(ask, plan, written.chapters, z, audience, run);
       notes.push(...e.notes);
-      const fixes = written.notes.length ? `${written.notes.length} chapter(s) needed fixes` : "Every chapter holds its clues";
-      return [e.chapters, e.edited.length ? `${fixes}; story editor rewrote ${e.edited.length} chapter(s)` : `${fixes}; the chapters read as one story`];
+      const fixes = written.notes.length ? `${plural(written.notes.length, "chapter")} needed fixes` : "Every chapter holds its clues";
+      return [e.chapters, e.edited.length ? `${fixes}; story editor rewrote ${plural(e.edited.length, "chapter")}` : `${fixes}; the chapters read as one story`];
     });
     written.chapters = edited;
     return step("layout", async () => {
@@ -271,7 +272,7 @@ export async function runAutopilot(
       if (undrawn) notes.push(`There are no built-in drawings of "${undrawn}", so the pages use ${isForKids(`${input.topic} ${audience}`) ? "cute animals" : "flowers, mandalas and patterns"}. Pick a theme the library has, or add your own line art, before you publish under this title.`);
       const bp: BlueprintOutput = checked.blueprint;
       const sections = planSections(bp, { ...ctx, audience, trimId: trim.id, pageTarget });
-      return [{ blueprint: bp, blueprintRunId: checked.fallback ? undefined : r.runId, planned: sections }, `${sections.length} section(s): ${sections.map((s) => s.label).join(", ")}`];
+      return [{ blueprint: bp, blueprintRunId: checked.fallback ? undefined : r.runId, planned: sections }, `${plural(sections.length, "section")}: ${sections.map((s) => s.label).join(", ")}`];
     });
 
     // 3. Content for each section that needs it (prompts, word lists, sayings); a direction from the chat rides along as feedback.
@@ -437,7 +438,7 @@ export async function runAutopilot(
       project = produce(project, (d) => {
         d.coverArt = { candidates: gen.candidates, chosenId: gen.candidates[pick.index].id, pickReason: pick.reason };
       });
-      return [{ layout, palette: artPalette }, `${gen.candidates.length} candidate(s), picked "${gen.candidates[pick.index].name}"`];
+      return [{ layout, palette: artPalette }, `${plural(gen.candidates.length, "candidate")}, picked "${gen.candidates[pick.index].name}"`];
     } catch (e) {
       if (signal?.aborted) throw e;
       notes.push(`Cover art skipped: ${e instanceof Error ? e.message : e}`);
@@ -502,7 +503,7 @@ export async function runAutopilot(
         d.reviews = { ...d.reviews, visual: review };
       });
       const serious = review.findings.filter((f) => f.severity !== "low").length;
-      return [next, `score ${review.score}/10${serious ? `, ${serious} finding(s) to look at` : ""}${review.thumbnailReadable ? "" : ", title hard to read as a thumbnail"}${redesign}`];
+      return [next, `score ${review.score}/10${serious ? `, ${plural(serious, "finding")} to look at` : ""}${review.thumbnailReadable ? "" : ", title hard to read as a thumbnail"}${redesign}`];
     } catch (e) {
       notes.push(`Visual review skipped: ${e instanceof Error ? e.message : e}`);
       return [project, "skipped"];
@@ -522,7 +523,7 @@ export async function runAutopilot(
       }
       rep = runPreflight(project);
     }
-    return [rep, `${rep.passed}/${rep.total} passed${repairs.length ? `, ${repairs.length} auto-repair(s)` : ""}`];
+    return [rep, `${rep.passed}/${rep.total} passed${repairs.length ? `, ${plural(repairs.length, "auto-repair")}` : ""}`];
   });
 
   // 8. Provenance
@@ -533,7 +534,7 @@ export async function runAutopilot(
     const final = applyFix(next, "suggest-ai-disclosure");
     const ms = runs.reduce((t, r) => t + (r.ms ?? 0), 0);
     const time = ms ? `, ${ms >= 60_000 ? `${Math.round(ms / 60_000)} min` : `${Math.round(ms / 1000)} s`} of model time` : "";
-    return [final, runs.length ? `${runs.length} model run(s) recorded${time}; disclosure needs your confirmation` : "No model output used (offline heuristics)"];
+    return [final, runs.length ? `${plural(runs.length, "model run")} recorded${time}; disclosure needs your confirmation` : "No model output used (offline heuristics)"];
   });
 
   onPreview?.(project, "done");

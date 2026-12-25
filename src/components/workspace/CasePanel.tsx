@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { checkMysteryPlan, mysterySizing } from "@/lib/agent/mystery";
 import type { Project } from "@/lib/schema/project";
+import { plural } from "@/lib/util/text";
 
 const KIND: Record<string, string> = { "word-search": "Word search", crossword: "Crossword", "word-scramble": "Word scramble", cryptogram: "Cryptogram" };
 
@@ -46,7 +47,7 @@ export function CasePanel({ project }: { project: Project }) {
         ))}
       </ul>
       <div className={`notice ${check.problems.length ? "notice-warn" : "notice-pass"}`} aria-label="Fair-play check">
-        {check.problems.length ? `Fair-play check: ${check.problems.length} note(s), listed under the spoilers (they name the culprit).` : "Fair-play check passed: the killer can be named from the clues alone, and every innocent suspect is cleared."}
+        {check.problems.length ? `Fair-play check: ${plural(check.problems.length, "note")}, listed under the spoilers (they name the culprit).` : "Fair-play check passed: the killer can be named from the clues alone, and every innocent suspect is cleared."}
       </div>
       <details className="spoilers">
         <summary>Show spoilers</summary>

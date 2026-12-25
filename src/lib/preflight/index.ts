@@ -27,6 +27,7 @@ import { round, ptToIn } from "@/lib/util/ids";
 import { aiUsage, DRAWINGS_NOTE } from "./aiUsage";
 import { ebookCheck } from "./ebook";
 import { hardcoverCheck } from "./hardcover";
+import { plural } from "@/lib/util/text";
 
 export type CheckStatus = "pass" | "warn" | "fail" | "info";
 
@@ -152,10 +153,10 @@ export function runPreflight(project: Project): PreflightReport {
         }
       }
     });
-    const c = check("interior-margins", "Interior margins", fails, true, `All content inside the live area (gutter ${round(ptToIn(g.gutter))}" for ${n} pages)`, `${fails.length} element(s) outside the live area`, { id: "move-into-safe", label: "Move content into the live area" });
+    const c = check("interior-margins", "Interior margins", fails, true, `All content inside the live area (gutter ${round(ptToIn(g.gutter))}" for ${n} pages)`, `${plural(fails.length, "element")} outside the live area`, { id: "move-into-safe", label: "Move content into the live area" });
     if (c.status === "pass" && warns.length) {
       c.status = "warn";
-      c.summary = `${warns.length} element(s) in the margin/bleed zone`;
+      c.summary = `${plural(warns.length, "element")} in the margin/bleed zone`;
       c.issues = warns.slice(0, MAX_ISSUES);
       c.fix = { id: "move-into-safe", label: "Move content into the live area" };
     }
@@ -212,10 +213,10 @@ export function runPreflight(project: Project): PreflightReport {
     };
     pages.forEach((p, i) => scan(p.elements, "interior", i));
     scan(project.cover.elements, "cover");
-    const c = check("images", "Image resolution", fails, true, "All images at print resolution", `${fails.length} image(s) below print resolution`);
+    const c = check("images", "Image resolution", fails, true, "All images at print resolution", `${plural(fails.length, "image")} below print resolution`);
     if (c.status === "pass" && warns.length) {
       c.status = "warn";
-      c.summary = `${warns.length} image(s) below ${MIN_IMAGE_DPI} DPI`;
+      c.summary = `${plural(warns.length, "image")} below ${MIN_IMAGE_DPI} DPI`;
       c.issues = warns;
     }
     checks.push(c);
@@ -235,7 +236,7 @@ export function runPreflight(project: Project): PreflightReport {
     };
     pages.forEach((p, i) => scan(p.elements, "interior", i));
     scan(project.cover.elements, "cover");
-    checks.push(check("fonts", "Fonts embedded", issues, true, `${used.size} font(s), all embedded in the PDF`, "Some fonts cannot be embedded"));
+    checks.push(check("fonts", "Fonts embedded", issues, true, `${plural(used.size, "font")}, all embedded in the PDF`, "Some fonts cannot be embedded"));
   }
 
   // 7. Cover
@@ -258,10 +259,10 @@ export function runPreflight(project: Project): PreflightReport {
         warns.push({ area: "cover", elementId: el.id, message: `${label} extends past the cover bleed edge.` });
       }
     }
-    const c = check("cover-safe", "Cover safe zones", fails, true, `Cover ${round(ptToIn(cg.width))}" x ${round(ptToIn(cg.height))}" incl. bleed; spine ${round(ptToIn(cg.spine), 4)}"`, `${fails.length} cover text element(s) outside safe zones`, { id: "move-into-safe", label: "Move text into safe zones" });
+    const c = check("cover-safe", "Cover safe zones", fails, true, `Cover ${round(ptToIn(cg.width))}" x ${round(ptToIn(cg.height))}" incl. bleed; spine ${round(ptToIn(cg.spine), 4)}"`, `${plural(fails.length, "cover text element")} outside safe zones`, { id: "move-into-safe", label: "Move text into safe zones" });
     if (c.status === "pass" && warns.length) {
       c.status = "warn";
-      c.summary = `${warns.length} cover element(s) need attention`;
+      c.summary = `${plural(warns.length, "cover element")} to look at`;
       c.issues = warns;
     }
     checks.push(c);
@@ -297,17 +298,17 @@ export function runPreflight(project: Project): PreflightReport {
   {
     const v = validateListing(project.metadata, project.bookType);
     const fails = v.errors.map((m) => ({ area: "listing" as const, message: m }));
-    const c = check("metadata", "Listing metadata", fails, true, "Title, author, description and keywords are complete", `${fails.length} listing problem(s)`, v.cleanable ? { id: "clean-keywords", label: "Clean up keywords" } : undefined);
+    const c = check("metadata", "Listing metadata", fails, true, "Title, author, description and keywords are complete", plural(fails.length, "listing problem"), v.cleanable ? { id: "clean-keywords", label: "Clean up keywords" } : undefined);
     const r = royaltyUsd(spec, n, project.metadata.listPriceUsd);
     const warns = v.warnings.map((m) => ({ area: "listing" as const, message: m }));
     if (r.royalty < 0) fails.push({ area: "listing", message: `List price $${project.metadata.listPriceUsd.toFixed(2)} is below printing cost; minimum is $${r.minListPrice.toFixed(2)}.` });
     if (fails.length) {
       c.status = "fail";
-      c.summary = `${fails.length} listing problem(s)`;
+      c.summary = plural(fails.length, "listing problem");
       c.issues = [...fails, ...warns];
     } else if (warns.length) {
       c.status = "warn";
-      c.summary = `${warns.length} listing suggestion(s)`;
+      c.summary = plural(warns.length, "listing suggestion");
       c.issues = warns;
       c.fix = v.cleanable ? { id: "clean-keywords", label: "Clean up keywords" } : undefined;
     }

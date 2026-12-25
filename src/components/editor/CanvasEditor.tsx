@@ -245,7 +245,8 @@ export default function CanvasEditor(props: CanvasEditorProps) {
         ctx.lineWidth = 1 / z;
         ctx.setLineDash((g.dash ?? []).map((d) => d / z));
         ctx.strokeRect(g.box.x, g.box.y, g.box.width, g.box.height);
-        if (g.label) {
+        // The lines are named under the canvas; only an area nothing may cover needs its name on it.
+        if (g.label && g.fill) {
           ctx.setLineDash([]);
           ctx.fillStyle = g.color;
           ctx.font = `${10 / z}px system-ui, sans-serif`;
@@ -472,7 +473,7 @@ export default function CanvasEditor(props: CanvasEditorProps) {
             </span>
           ))}
         <span className="spacer" />
-        <span>Ctrl+scroll to zoom · double-click text to edit</span>
+        <span>Ctrl+scroll to zoom, double-click text to edit</span>
       </div>
     </div>
   );

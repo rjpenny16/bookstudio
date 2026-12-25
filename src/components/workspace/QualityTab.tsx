@@ -38,8 +38,8 @@ function StoredHeader({ review, title }: { review: StoredReview; title: string }
   return (
     <div className="row-between">
       <strong>{title}</strong>
-      <span className="muted" style={{ fontSize: 12 }}>
-        {review.provider === "offline" ? "offline" : `${review.score}/10`} · {review.model} · {new Date(review.at).toLocaleString()}
+      <span className="muted" style={{ fontSize: 13 }}>
+        {review.provider === "offline" ? "offline" : `${review.score}/10`}, {review.model}, {new Date(review.at).toLocaleString()}
       </span>
     </div>
   );
@@ -135,9 +135,9 @@ export function QualityTab({ onGo }: { onGo: (tab: TabId) => void }) {
                     <dt>Subtitle</dt>
                     <dd>{listingReview.revised.subtitle}</dd>
                     <dt>Keywords</dt>
-                    <dd>{listingReview.revised.keywords.join(" · ")}</dd>
+                    <dd>{listingReview.revised.keywords.join(", ")}</dd>
                     <dt>Categories</dt>
-                    <dd>{listingReview.revised.categories.join(" · ") || "unchanged"}</dd>
+                    <dd>{listingReview.revised.categories.join("; ") || "unchanged"}</dd>
                     <dt>Description</dt>
                     <dd style={{ whiteSpace: "pre-wrap" }}>{listingReview.revised.description}</dd>
                   </dl>

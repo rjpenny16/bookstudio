@@ -3,6 +3,7 @@ import type { TaskInput } from "@/lib/ai/tasks";
 import type { GeneratorConfig } from "@/lib/generators/pages";
 import { cleanCrossword, cleanPhrases, cleanPrompts, cleanWordList, type CrosswordEntry, openerKey, phraseProblems, promptProblems, repeatedPuzzles, type WordListOptions } from "@/lib/quality/content";
 import type { ContentNeed, PlannedSection } from "./blueprint";
+import { plural } from "@/lib/util/text";
 
 /**
  * Content for planned sections: putting model output into a section's config,
@@ -426,7 +427,7 @@ export async function reviewContent(sections: PlannedSection[], review: ContentR
     const runId = answer.runId ?? plan.reviewRunId;
     if (runId && !("aiRunId" in s.config && s.config.aiRunId)) s.config = { ...s.config, aiRunId: runId } as GeneratorConfig;
   }
-  const notes = flagged ? [`Content review: flagged ${flagged} weak item(s)${rewritten ? ` and rewrote ${rewritten}` : ""}.`] : [];
+  const notes = flagged ? [`Content review: flagged ${plural(flagged, "weak item")}${rewritten ? ` and rewrote ${rewritten}` : ""}.`] : [];
   notes.push(...failures);
   return { sections: out, flagged, rewritten, notes };
 }
@@ -527,13 +528,13 @@ export async function refineContent(sections: PlannedSection[], ask: ContentAsk,
     }
   }
 
-  if (removed) notes.push(`Content check: removed ${removed} repeated or unusable item(s)${added ? ` and wrote ${added} replacement(s)` : ""}.`);
+  if (removed) notes.push(`Content check: removed ${plural(removed, "repeated or unusable item")}${added ? ` and wrote ${plural(added, "replacement")}` : ""}.`);
   for (const s of out) {
     if (!s.content) continue;
     const n = contentCount(s.config);
     // Gratitude pages cycle through their affirmations, so a short list costs no pages, only repeats.
     if (s.config.kind === "gratitude") {
-      if (n < s.content.count) notes.push(`${s.label}: ${n} distinct affirmation(s) for ${s.content.count} pages; some pages repeat one.`);
+      if (n < s.content.count) notes.push(`${s.label}: ${plural(n, "distinct affirmation")} for ${s.content.count} pages; some pages repeat one.`);
       continue;
     }
     if (n < s.content.count) notes.push(`${s.label}: needed ${s.content.count}, kept ${n} distinct; the rest of its page budget became notes pages.`);

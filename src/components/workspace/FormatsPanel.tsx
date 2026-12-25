@@ -128,7 +128,7 @@ export function FormatsPanel() {
                           return (
                             <option key={w} value={w}>
                               {weekLabel(w)}
-                              {w === thisWeek ? " (this week)" : ""} · {free} free
+                              {w === thisWeek ? " (this week)" : ""}, {free} free
                             </option>
                           );
                         })}

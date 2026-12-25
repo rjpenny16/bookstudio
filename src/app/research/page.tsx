@@ -16,7 +16,7 @@ function EstimateCell({ e }: { e: Estimate | null }) {
   return (
     <span title={`${e.method}; 95% interval ${e.interval95[0]}–${e.interval95[1]}; confidence ${e.confidence}`}>
       ~{e.value.toLocaleString()} <span className="badge badge-warn">est.</span>
-      <div className="muted" style={{ fontSize: 11 }}>
+      <div className="muted" style={{ fontSize: 13 }}>
         {e.interval95[0].toLocaleString()}–{e.interval95[1].toLocaleString()}
       </div>
     </span>
@@ -55,7 +55,7 @@ export default function Research() {
     try {
       const r = importObservationsCsv(text, source);
       patch((b) => ({ ...b, observations: [...b.observations, ...r.observations] }));
-      setMsg({ kind: "pass", text: `Imported ${r.observations.length} rows (${Object.entries(r.mapped).map(([k, v]) => `${k}←"${v}"`).join(", ")})${r.skipped ? `, skipped ${r.skipped}` : ""}.` });
+      setMsg({ kind: "pass", text: `Imported ${r.observations.length} rows (${Object.entries(r.mapped).map(([k, v]) => `${k} from "${v}"`).join(", ")})${r.skipped ? `, skipped ${r.skipped}` : ""}.` });
       setPaste("");
     } catch (e) {
       setMsg({ kind: "fail", text: e instanceof Error ? e.message : String(e) });
@@ -207,7 +207,7 @@ export default function Research() {
                     <span className="stat-label">Opportunity</span>
                     <span className="stat-value">{summary.opportunity}/100</span>
                     <span className="stat-sub">
-                      demand {summary.demand} · competition {summary.competition}
+                      demand {summary.demand}, competition {summary.competition}
                     </span>
                   </div>
                   <div className="stat">
@@ -255,8 +255,8 @@ export default function Research() {
                         <tr key={o.id}>
                           <td>
                             {o.title}
-                            <div className="muted" style={{ fontSize: 11 }}>
-                              {[o.author, o.asin, o.category].filter(Boolean).join(" · ")}
+                            <div className="muted" style={{ fontSize: 13 }}>
+                              {[o.author, o.asin, o.category].filter(Boolean).join(", ")}
                             </div>
                           </td>
                           <td className="num">{o.bsr?.toLocaleString() ?? "n/a"}</td>
@@ -265,7 +265,7 @@ export default function Research() {
                           <td className="num">
                             <EstimateCell e={estimateMonthlySales(o.bsr, curve)} />
                           </td>
-                          <td className="muted" style={{ fontSize: 12 }}>
+                          <td className="muted" style={{ fontSize: 13 }}>
                             {o.source}
                             <div>{o.observedAt.slice(0, 10)}</div>
                           </td>
@@ -319,7 +319,7 @@ export default function Research() {
                     </div>
                   </div>
                 ))}
-                {board.keywordSource && <span className="muted" style={{ fontSize: 12 }}>Source: {board.keywordSource}</span>}
+                {board.keywordSource && <span className="muted" style={{ fontSize: 13 }}>Source: {board.keywordSource}</span>}
               </div>
             </div>
           </div>

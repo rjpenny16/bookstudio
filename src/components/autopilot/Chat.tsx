@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { aiStatus, type AiStatus } from "@/lib/ai/client";
 import { AUTOPILOT_STEPS, runAutopilot, type AgentStep, type AutopilotResult } from "@/lib/agent/autopilot";
 import { ackLine, CHAT_LIMIT, chatMessage, parseIdea, STAGE_STEP, stageFor, stepLine, type DirectionStage } from "@/lib/agent/chat";
@@ -17,8 +17,11 @@ import { autoPlan } from "@/lib/storage/autoplan";
 import { plannedSummary } from "@/lib/kdp/autoplan";
 import { FORMAT_LABEL } from "@/lib/schema/formats";
 import { snapshotForBook } from "@/lib/market/client";
+import { coverDye } from "@/lib/ui/dye";
+import { useDye } from "@/lib/ui/useDye";
 import { LiveBuild } from "./LiveBuild";
 import { artEnabled, CostEstimate, EXAMPLES, resolveSetup, SetupForm, setupFromParams, type SetupState } from "./SetupForm";
+import { plural } from "@/lib/util/text";
 
 /**
  * Autopilot as a conversation. The first message is the book idea and
@@ -140,7 +143,7 @@ export function Chat() {
       );
       setResult(res);
       const pre = res.report;
-      add(`The draft is done: "${res.project.metadata.title}", ${res.project.interior.pages.length} pages, KDP checks ${pre.passed}/${pre.total}${pre.blocking ? ` (${pre.blocking} blocking)` : ""}.${res.notes.length ? ` ${res.notes.length} note(s) are under Details.` : ""} Tell me anything you'd like changed.`, "done");
+      add(`The draft is done: "${res.project.metadata.title}", ${res.project.interior.pages.length} pages, KDP checks ${pre.passed}/${pre.total}${pre.blocking ? ` (${pre.blocking} blocking)` : ""}.${res.notes.length ? ` ${plural(res.notes.length, "note")} under Details.` : ""} Tell me anything you'd like changed.`, "done");
       let p = res.project;
       // Directions that came too late for their stage (or that a stage couldn't use) are applied now.
       for (const d of [...res.unused, ...later.current, ...queue.current]) {
@@ -260,6 +263,9 @@ export function Chat() {
 
   const current = steps.find((s) => s.status === "running");
   const shown = result?.project ?? project;
+  // The room takes the color of the book as soon as it has a cover.
+  const cover = (shown ?? (preview?.hasCover ? preview.project : null))?.cover;
+  useDye(useMemo(() => (cover ? coverDye(cover) : null), [cover]));
   const fresh = !project && !running && !messages.length;
   const estimateSetup = { ...setup, ...(draft.trim() ? parseIdea(draft) : {}), audience: setup.audience || parseIdea(draft).audience };
 
@@ -379,7 +385,7 @@ export function Chat() {
             {status ? (
               <>
                 <span className={`badge ${status.provider === "offline" ? "badge-warn" : "badge-pass"}`}>
-                  {status.provider} · {status.model}
+                  {status.model} ({status.provider})
                 </span>
                 <p className="muted" style={{ margin: 0, fontSize: 13 }}>
                   {status.detail}
@@ -396,7 +402,7 @@ export function Chat() {
             <h3 style={{ margin: "8px 0 0" }}>Cover art</h3>
             {images ? (
               <>
-                <span className={`badge ${images.configured ? "badge-pass" : "badge-warn"}`}>{images.configured ? `${images.provider} · ${images.model}` : "none"}</span>
+                <span className={`badge ${images.configured ? "badge-pass" : "badge-warn"}`}>{images.configured ? `${images.model} (${images.provider})` : "none"}</span>
                 <p className="muted" style={{ margin: 0, fontSize: 13 }}>
                   {images.detail}
                 </p>
@@ -454,12 +460,12 @@ function DraftCard({ project, result, onTitle, disabled }: { project: Project; r
             </li>
             {result.quality.reviews.listing && result.quality.reviews.listing.provider !== "offline" && (
               <li>
-                Listing critique: {result.quality.reviews.listing.score}/10 · {result.quality.reviews.listing.summary}
+                Listing critique: {result.quality.reviews.listing.score}/10. {result.quality.reviews.listing.summary}
               </li>
             )}
             {result.quality.reviews.visual && (
               <li>
-                Cover &amp; pages: {result.quality.reviews.visual.score}/10{result.quality.reviews.visual.thumbnailReadable ? "" : " · title hard to read as a thumbnail"} · {result.quality.reviews.visual.summary}
+                Cover &amp; pages: {result.quality.reviews.visual.score}/10{result.quality.reviews.visual.thumbnailReadable ? "" : ", title hard to read as a thumbnail"}. {result.quality.reviews.visual.summary}
               </li>
             )}
             {project.coverArt?.chosenId && (
@@ -467,7 +473,7 @@ function DraftCard({ project, result, onTitle, disabled }: { project: Project; r
                 Cover art: picked &ldquo;{project.coverArt.candidates.find((c) => c.id === project.coverArt!.chosenId)?.name}&rdquo; of {project.coverArt.candidates.length}. {project.coverArt.pickReason}
               </li>
             )}
-            {result.repairs.length > 0 && <li>{result.repairs.length} automatic repair(s): {result.repairs.join("; ")}</li>}
+            {result.repairs.length > 0 && <li>{plural(result.repairs.length, "automatic repair")}: {result.repairs.join("; ")}</li>}
           </ul>
         )}
       </details>

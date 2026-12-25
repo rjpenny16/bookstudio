@@ -265,7 +265,7 @@ describe("content review", () => {
     expect(out[7]).toBe("Describe the bravest thing you did this year.");
     expect(out[8]).toBe("Write about a meal that brought people together.");
     expect(out[9]).toBe("Is today good?");
-    expect(r.notes[0]).toMatch(/flagged 3 weak item\(s\) and rewrote 2/);
+    expect(r.notes[0]).toMatch(/flagged 3 weak items and rewrote 2/);
   });
 
   it("keeps a section unchanged when nothing is weak", async () => {

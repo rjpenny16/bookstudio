@@ -1,5 +1,6 @@
 import type { GeneratorConfig } from "@/lib/generators/pages";
 import { normalizeWord } from "@/lib/generators/wordsearch";
+import { plural } from "@/lib/util/text";
 
 /**
  * Deterministic content checks for model-written (or hand-written) book
@@ -243,7 +244,7 @@ export function checkWordList(title: string, words: string[], o: WordListOptions
   const { kept, dropped } = cleanWordList(words, o);
   for (const d of dropped) issues.push({ severity: d.reason === "not family-friendly" ? "high" : "medium", message: `"${title}": ${d.item} (${d.reason})`, item: d.item });
   const min = Math.max(6, Math.floor((o.target ?? 10) * 0.6));
-  if (kept.length < min) issues.push({ severity: "high", message: `"${title}" has only ${kept.length} usable word(s)` });
+  if (kept.length < min) issues.push({ severity: "high", message: `"${title}" has only ${plural(kept.length, "usable word")}` });
   return issues;
 }
 
@@ -346,7 +347,7 @@ export function checkSectionContent(cfg: GeneratorConfig): ContentIssue[] {
       for (const p of cfg.puzzles) {
         const { kept, dropped } = cleanCrossword(p.entries, cfg.size);
         for (const d of dropped) issues.push({ severity: d.reason === "not family-friendly" ? "high" : "medium", message: `"${p.title}": ${d.item} (${d.reason})`, item: d.item });
-        if (kept.length < 6) issues.push({ severity: "high", message: `"${p.title}" has only ${kept.length} usable answer(s)` });
+        if (kept.length < 6) issues.push({ severity: "high", message: `"${p.title}" has only ${plural(kept.length, "usable answer")}` });
       }
       const lists = cfg.puzzles.map((p) => ({ title: p.title, words: p.entries.map((e) => e.answer) }));
       for (const r of repeatedPuzzles(lists)) issues.push({ severity: "medium", message: `Puzzle "${lists[r.index].title}" ${r.reason}` });
@@ -358,7 +359,7 @@ export function checkSectionContent(cfg: GeneratorConfig): ContentIssue[] {
       const issues = checkPhrases(cfg.affirmations ?? [], "affirmation", 90);
       const n = cfg.affirmations?.length ?? 0;
       // Pages cycle through the list; a reader notices a repeat within a few weeks.
-      if (n && n < cfg.count) issues.push({ severity: "low", message: `${n} affirmations for ${cfg.count} pages; ${cfg.count - n} page(s) repeat one` });
+      if (n && n < cfg.count) issues.push({ severity: "low", message: `${n} affirmations for ${cfg.count} pages; ${plural(cfg.count - n, "page")} will repeat one` });
       return issues;
     }
     default:

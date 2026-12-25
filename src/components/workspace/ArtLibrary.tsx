@@ -6,6 +6,7 @@ import { GOOD_FIT, rankLibrary, type LibraryArt, type LibraryArtSummary } from "
 import type { GenreId } from "@/lib/cover/genres";
 import type { CoverGeometry } from "@/lib/kdp/geometry";
 import { deleteLibraryArt, listLibrary, loadLibraryArt, setLibraryFavorite } from "@/lib/storage/artLibrary";
+import { plural } from "@/lib/util/text";
 
 /** Browse every cover image generated so far, in any project, and add one to this book without generating. */
 export function ArtLibrary({ layout, cg, genre, exclude, onAdd, disabled }: { layout: ArtTemplateId; cg: CoverGeometry; genre: GenreId; exclude: ReadonlySet<string>; onAdd: (art: LibraryArt) => void; disabled: boolean }) {
@@ -46,7 +47,7 @@ export function ArtLibrary({ layout, cg, genre, exclude, onAdd, disabled }: { la
   return (
     <div className="stack" aria-label="Art library" style={{ gap: 6 }}>
       <p className="field-hint" style={{ margin: 0 }}>
-        {entries.length} image(s) saved from every book you&apos;ve generated art for. Adding one costs nothing and takes no time.
+        {plural(entries.length, "image")} saved from every book you&apos;ve generated art for. Adding one costs nothing and takes no time.
       </p>
       <div className="row" style={{ gap: 12 }}>
         <label className="check">
@@ -72,12 +73,12 @@ export function ArtLibrary({ layout, cg, genre, exclude, onAdd, disabled }: { la
               ) : (
                 <div title={e.prompt} style={{ aspectRatio: `${e.widthPx} / ${e.heightPx}`, background: "var(--line)", borderRadius: 4 }} />
               )}
-              <span style={{ fontSize: 11 }}>
+              <span style={{ fontSize: 13 }}>
                 {e.name}
-                {e.used ? " · used" : ""}
+                {e.used ? ", used" : ""}
                 <br />
                 <span className="field-hint">
-                  From {e.projectTitle} · {Math.round(dpi)} DPI{kept < GOOD_FIT ? ` · crop keeps ${Math.round(kept * 100)}%` : ""}
+                  From {e.projectTitle}, {Math.round(dpi)} DPI{kept < GOOD_FIT ? `, crop keeps ${Math.round(kept * 100)}%` : ""}
                 </span>
               </span>
               <div className="row" style={{ gap: 4 }}>
