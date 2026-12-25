@@ -53,7 +53,7 @@ export function envWarnings(dir = process.cwd()): string[] {
   return ENV_FILES.flatMap((name) => {
     let head: Buffer;
     try {
-      const fd = openSync(path.join(dir, name), "r");
+      const fd = openSync(/*turbopackIgnore: true*/ path.join(/*turbopackIgnore: true*/ dir, name), "r");
       head = Buffer.alloc(2);
       readSync(fd, head, 0, 2, 0);
       closeSync(fd);

@@ -88,6 +88,8 @@ async function toFabric(el: Element, assets: Map<string, Asset>): Promise<Tagged
       break;
     case "line":
       obj = new Line([el.x, el.y, el.x + el.width, el.y + el.height], { ...common, angle: 0, stroke: el.stroke, strokeWidth: Math.max(el.strokeWidth, 0.25), strokeLineCap: el.cap ?? "butt", strokeDashArray: el.dash, padding: 3 });
+      // On a thin line the side handles sit on top of each other, right where you grab it to move it.
+      obj.setControlsVisibility({ mt: false, mb: false, ml: false, mr: false });
       break;
     case "text": {
       const outline = el.strokeColor && el.strokeWidth ? { stroke: el.strokeColor, strokeWidth: el.strokeWidth * 2, paintFirst: "stroke" as const, strokeLineJoin: "round" as const } : {};

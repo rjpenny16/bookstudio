@@ -16,32 +16,37 @@
     "font-metrics": "WRITE_FONT_METRICS=1 vitest run tests/font-metrics.test.ts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.133.0",
+    "@anthropic-ai/sdk": "^1.25.0",
     "@pdf-lib/fontkit": "^1.1.1",
-    "discord.js": "^14.27.0",
-    "fabric": "^6.9.1",
-    "idb-keyval": "^6.2.2",
+    "discord.js": "^14.29.0",
+    "fabric": "^7.4.0",
+    "idb-keyval": "^6.3.0",
     "immer": "^10.2.0",
-    "jszip": "^3.10.1",
-    "next": "^16.0.10",
-    "papaparse": "^5.5.3",
+    "jszip": "^3.10.2",
+    "next": "^16.5.3",
+    "papaparse": "^5.7.2",
     "pdf-lib": "^1.17.1",
-    "react": "^19.2.0",
-    "react-dom": "^19.2.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "server-only": "^0.0.1",
-    "zod": "^4.1.12",
-    "zustand": "^5.0.8"
+    "zod": "^4.6.7",
+    "zustand": "^5.1.1"
   },
   "devDependencies": {
     "@playwright/test": "^1.64.0",
-    "@types/node": "^22.20.5",
-    "@types/papaparse": "^5.5.2",
-    "@types/react": "^19.3.0",
+    "@types/node": "^22.20.8",
+    "@types/papaparse": "^5.5.3",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "esbuild": "^0.28.2",
     "eslint": "^9.39.5",
-    "eslint-config-next": "^16.0.10",
+    "eslint-config-next": "^16.5.3",
     "typescript": "^5.9.3",
-    "vitest": "^3.2.4"
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "fabric": {
+      "jsdom": "^31.3.0"
+    }
   }
 }
