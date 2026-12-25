@@ -4,6 +4,7 @@ import { readingAgeOf } from "@/lib/kdp/readingAge";
 import { ROYALTY_US } from "@/lib/kdp/rules";
 import { FILL_IN_TYPES } from "@/lib/kdp/rules-ebook";
 import { aiUsage, DRAWINGS_NOTE } from "@/lib/preflight/aiUsage";
+import { measuredEbookMb } from "@/lib/preflight/ebook";
 import { editionOf, FORMAT_LABEL, formatIsbn, formatPrice } from "@/lib/schema/formats";
 import { hardcoverSpec } from "@/lib/schema/hardcover";
 import { isLowContent, type FormatKind, type InteriorInk, type Paper, type Project } from "@/lib/schema/project";
@@ -201,7 +202,7 @@ function pricingPage(p: Project, format: FormatKind): SheetPage {
   fields.push({ id: "territories", label: "Territories", value: "All territories (worldwide rights)", kind: "choice", hint: "Right when you own everything in the book." }, { id: "price-market", label: "Primary marketplace", value: "Amazon.com", kind: "choice" });
   if (format === "ebook") {
     const e = editionOf(p, "ebook");
-    const r = ebookRoyalty(price ?? 0, (e.ebookSize?.bytes ?? 0) / (1024 * 1024));
+    const r = ebookRoyalty(price ?? 0, measuredEbookMb(p) ?? 0);
     const plan = e.royaltyPlan ?? r.best;
     fields.push(
       { id: "plan", label: "Royalty plan", value: `${plan}%`, kind: "choice", source: "export" },

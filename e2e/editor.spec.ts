@@ -1,5 +1,23 @@
 import { expect, test } from "@playwright/test";
 
+test("the editor says so while the page is still being drawn", async ({ page }) => {
+  let send = () => {};
+  const held = new Promise<void>((r) => (send = r));
+  await page.route("**/fonts/*.ttf", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/new", { waitUntil: "domcontentloaded" });
+  await page.getByLabel("Working title").fill("Slow fonts");
+  await page.getByRole("button", { name: "Create book" }).click();
+  const canvas = page.locator(".canvas-wrap");
+  await expect(canvas).toHaveAttribute("aria-busy", "true");
+  await expect(canvas.locator(".spinner")).toBeVisible();
+  send();
+  await expect(canvas).toHaveAttribute("aria-busy", "false");
+  await expect(canvas.locator(".spinner")).toHaveCount(0);
+});
+
 test("a line is moved by dragging its middle, and keeps its length", async ({ page }) => {
   await page.goto("/new");
   await page.getByLabel("Working title").fill("Line test");
@@ -14,6 +32,8 @@ test("a line is moved by dragging its middle, and keeps its length", async ({ pa
     await field(name).blur();
   }
 
+  // Nothing is on the canvas until the fonts have loaded, which takes a while on a busy machine.
+  await expect(page.locator(".canvas-wrap")).toHaveAttribute("aria-busy", "false");
   const box = (await page.locator(".canvas-wrap").boundingBox())!;
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
   await page.mouse.move(x, y);

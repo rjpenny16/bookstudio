@@ -185,6 +185,8 @@ export default function CanvasEditor(props: CanvasEditorProps) {
   const zoomRef = useRef<number | "fit">("fit");
   const [effectiveZoom, setEffectiveZoom] = useState(1);
   const [busy, setBusy] = useState(false);
+  // The elements on the canvas right now. Behind the model while fonts load or objects are being made.
+  const [shown, setShown] = useState<Element[] | null>(null);
 
   useEffect(() => {
     propsRef.current = props;
@@ -379,6 +381,7 @@ export default function CanvasEditor(props: CanvasEditorProps) {
       }
       canvas.requestRenderAll();
       setBusy(false);
+      setShown(elements);
       if (corrections.size) {
         for (const [id, el] of corrections) {
           const entry = objects.current.get(id);
@@ -440,9 +443,9 @@ export default function CanvasEditor(props: CanvasEditorProps) {
 
   return (
     <div className="studio-col" style={{ flex: 1 }}>
-      <div ref={wrapRef} className="canvas-wrap" tabIndex={0} onKeyDown={onKeyDown} aria-label={`${props.label} canvas. Select elements in the layer list; arrow keys nudge, Delete removes, Ctrl+D duplicates.`} role="application">
+      <div ref={wrapRef} className="canvas-wrap" aria-busy={shown !== props.elements} tabIndex={0} onKeyDown={onKeyDown} aria-label={`${props.label} canvas. Select elements in the layer list; arrow keys nudge, Delete removes, Ctrl+D duplicates.`} role="application">
         <canvas ref={canvasElRef} />
-        {busy && (
+        {(busy || !shown) && (
           <div style={{ position: "absolute", top: 10, right: 10 }} className="badge">
             <span className="spinner" /> Rendering…
           </div>
