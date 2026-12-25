@@ -3,12 +3,14 @@
 import { produce } from "immer";
 import { callAi, isModelOutput, modelRun, type AiImage } from "@/lib/ai/client";
 import type { CoverArtPromptOutput } from "@/lib/ai/tasks";
+import { isActivity } from "@/lib/generators/activities";
 import { coverGeometry, interiorGeometry, type CoverGeometry } from "@/lib/kdp/geometry";
 import { ensureFonts, loadImages, rasterize } from "@/lib/render/canvas";
 import type { Asset, CoverArtCandidate, Element, ModelRun, Project } from "@/lib/schema/project";
 import { regionTone } from "@/lib/util/color";
 import { newId, ptToIn, sha256Hex } from "@/lib/util/ids";
 import { artBox, artStoreSize, coverCrop, CROP_OFFSETS, finalArtPrompt, isArtTemplate, type ArtTemplateId } from "./art";
+import { coverPicture } from "./picture";
 import { coverBadge, coverMotif, coverSeed, NOT_CONTENT, seriesName, seriesVolume, whatsInside } from "./inside";
 import { genreOfProject } from "./genres";
 import { applyCoverTemplate, type SavedCoverTemplate } from "./library";
@@ -215,7 +217,7 @@ export async function measureTone(asset: Asset, cg: CoverGeometry): Promise<ArtT
   return regionTone(ctx.getImageData(0, y0, c.width, Math.max(1, y1 - y0)).data);
 }
 
-/** Pages worth showing on the back: the first page of up to three body sections. */
+/** Pages worth showing on the back: the first page of up to three body sections, or three pages from through a book of one. */
 export function thumbnailPages(project: Project, max = 3): number[] {
   const pages = project.interior.pages;
   const content = (i: number) => i >= 0 && !NOT_CONTENT.has(pages[i].generator?.kind ?? "blank") && pages[i].elements.length > 0;
@@ -225,6 +227,14 @@ export function thumbnailPages(project: Project, max = 3): number[] {
     if (s.role !== "body") continue;
     const i = pages.findIndex((p) => p.sectionId === s.id);
     if (content(i)) out.push(i);
+  }
+  // One long section (a coloring book): show more of it, from through the book.
+  if (out.length < max) {
+    const own = pages.flatMap((p, i) => (content(i) && project.interior.sections.some((s) => s.id === p.sectionId && s.role === "body" && isActivity(s.config)) ? [i] : []));
+    for (const at of [0.35, 0.7, 0.5, 0.2]) {
+      const i = own[Math.floor(own.length * at)];
+      if (out.length < max && i !== undefined && !out.includes(i)) out.push(i);
+    }
   }
   // Too few sections (a hand-built book): take distinct page types in book order.
   const seen = new Set(out.map((i) => pages[i].generator?.kind));
@@ -238,13 +248,16 @@ export function thumbnailPages(project: Project, max = 3): number[] {
   return out.sort((a, b) => a - b);
 }
 
+/** Wide enough to print at 300 DPI at the largest size the back cover uses (about 2.7 inches). */
+const THUMB_PX = 840;
+
 async function pageThumbnails(project: Project): Promise<Asset[]> {
   await ensureFonts();
   const images = await loadImages(project.assets);
   const g = interiorGeometry(project.spec, project.interior.pages.length);
   return Promise.all(
     thumbnailPages(project).map(async (index) => {
-      const canvas = rasterize({ widthPt: g.trimW, heightPt: g.trimH, scale: 480 / g.trimW, background: "#ffffff", elements: project.interior.pages[index].elements, images });
+      const canvas = rasterize({ widthPt: g.trimW, heightPt: g.trimH, scale: THUMB_PX / g.trimW, background: "#ffffff", elements: project.interior.pages[index].elements, images });
       const dataUrl = canvas.toDataURL("image/png");
       return {
         id: newId("asset"),
@@ -297,6 +310,7 @@ export function coverWords(project: Project, badge?: string): Omit<CoverInput, "
     type: genreOfProject(project).type,
     ...(project.brief.titleHero ? { titleHero: project.brief.titleHero } : {}),
     motif: coverMotif(project),
+    picture: coverPicture(project),
     seed: coverSeed(project),
   };
 }

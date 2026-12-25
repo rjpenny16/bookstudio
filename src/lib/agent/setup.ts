@@ -14,12 +14,13 @@ export interface InferredSetup {
   reasons: { bookType: string; trimId: string };
 }
 
-/** Book types autopilot can build (coloring needs your own art; "other" has no plan). */
-export const AUTOPILOT_BOOK_TYPES: BookType[] = ["notebook", "journal", "planner", "log-book", "puzzle", "activity", "mystery"];
+/** Book types autopilot can build ("other" has no plan). */
+export const AUTOPILOT_BOOK_TYPES: BookType[] = ["coloring", "activity", "puzzle", "notebook", "journal", "planner", "log-book", "mystery"];
 
 const MYSTERY = /\b(murder|mystery|mysteries|whodunn?it|detective|sleuth|crime scene|case file|cold case)\b/i;
-const PUZZLE = /\b(sudoku|word ?search(es)?|word ?find|maze|mazes|cryptograms?|cipher|puzzles?|number ?search|word ?scrambles?|jumble|brain games?|logic)\b/i;
-const ACTIVITY = /\b(activity|activities|coloring|colouring|dot[- ]to[- ]dot|tracing)\b/i;
+const PUZZLE = /\b(sudoku|word ?search(es)?|word ?find|cross ?words?|maze|mazes|cryptograms?|cipher|puzzles?|number ?search|word ?scrambles?|jumble|brain games?|logic)\b/i;
+const COLORING = /\b(colou?ring|colou?r[- ]by[- ](numbers?|addition|math|multiplication)|mandalas?)\b/i;
+const ACTIVITY = /\b(activity|activities|workbook|dot[- ]to[- ]dots?|connect the dots|tracing|trace|handwriting|alphabet|abc|i[- ]spy|look and find|spot the differences?|find the differences?|shadow match\w*|how to draw|learn to draw|scissor skills?|cutting practice)\b/i;
 const PLANNER = /\b(planner|agenda|organi[sz]er|calendar|schedule|habit tracker|weekly|monthly|daily plan|lesson plan)\b/i;
 const LOG = /\b(log ?book|log|logs|record book|tracker|mileage|password|expense|inventory|maintenance|visitor|guest book)\b/i;
 const NOTEBOOK = /\b(notebook|composition|sketch ?book|notepad|graph paper|dot grid|lined paper|blank book)\b/i;
@@ -36,9 +37,12 @@ export function inferSetup(topic: string, audience: string): InferredSetup {
     // Checked before puzzles: "murder mystery puzzle book" is a story with puzzles in it.
     bookType = "mystery";
     why = `"${topic.match(MYSTERY)![0]}" suggests a murder mystery`;
+  } else if (COLORING.test(topic) && !/\b(activity|activities|journal|planner|notebook|diary)\b/i.test(topic) && !PUZZLE.test(topic)) {
+    bookType = "coloring";
+    why = `"${topic.match(COLORING)![0]}" makes it a coloring book`;
   } else if (PUZZLE.test(topic)) {
-    bookType = kids && ACTIVITY.test(topic) ? "activity" : "puzzle";
-    why = `"${topic.match(PUZZLE)![0]}" is a puzzle`;
+    bookType = ACTIVITY.test(topic) || COLORING.test(topic) ? "activity" : "puzzle";
+    why = bookType === "activity" ? "it mixes puzzles with other activities" : `"${topic.match(PUZZLE)![0]}" is a puzzle`;
   } else if (ACTIVITY.test(topic)) {
     bookType = "activity";
     why = `"${topic.match(ACTIVITY)![0]}" suggests an activity book`;
@@ -60,6 +64,9 @@ export function inferSetup(topic: string, audience: string): InferredSetup {
   if (large) {
     trimId = "8.5x11";
     trimWhy = "large print reads best on a big page";
+  } else if (bookType === "coloring") {
+    trimId = "8.5x11";
+    trimWhy = "coloring books sell best at letter size, with room to color";
   } else if (bookType === "puzzle" || bookType === "activity") {
     trimId = "8.5x11";
     trimWhy = "puzzle and activity books sell best at letter size";

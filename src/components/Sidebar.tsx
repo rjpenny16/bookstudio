@@ -8,7 +8,7 @@ import { syncBackups } from "@/lib/storage/backupSync";
 import { requestPersistence } from "@/lib/storage/mirror";
 
 const NAV: { group: string; items: { href: string; label: string }[] }[] = [
-  { group: "Create", items: [{ href: "/", label: "Projects" }, { href: "/new", label: "New book" }, { href: "/autopilot", label: "AI Autopilot" }, { href: "/inbox", label: "Inbox" }] },
+  { group: "Create", items: [{ href: "/", label: "Make a book" }, { href: "/autopilot", label: "Autopilot chat" }, { href: "/new", label: "Blank project" }, { href: "/inbox", label: "Phone inbox" }] },
   { group: "Research", items: [{ href: "/research", label: "Research boards" }] },
   { group: "Publish", items: [{ href: "/schedule", label: "Release planner" }, { href: "/tools", label: "KDP calculators" }] },
   { group: "Measure", items: [{ href: "/sales", label: "Sales reports" }] },

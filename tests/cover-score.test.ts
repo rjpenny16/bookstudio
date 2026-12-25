@@ -123,6 +123,23 @@ describe("puzzle motif", () => {
     expect(m.cells.every((c) => /^[A-Z]$/.test(c))).toBe(true);
   });
 
+  it("shows a crossword's own squares, with one answer filled in", () => {
+    const entries = ["whisk", "oven", "ladle", "apron", "kettle", "grater", "teapot", "skillet"].map((answer) => ({ answer, clue: `Clue for a kitchen thing (${answer.length})` }));
+    const config = { kind: "crossword" as const, puzzles: [{ title: "Kitchen", entries }], size: 13, difficulty: "medium" as const, solutions: false, seed: 5 };
+    const m = coverMotif(book({ interior: [config] }))!;
+    expect(m.cells).toHaveLength(81);
+    expect(m.squares).toHaveLength(81);
+    // Letters only ever sit in squares of the grid, and together they are one of the answers.
+    m.cells.forEach((c, i) => c && expect(m.squares![i]).not.toBeNull());
+    const letters = m.cells.filter(Boolean).join("").toLowerCase();
+    expect(entries.map((e) => e.answer)).toContain(letters);
+    expect(m.squares!.filter((n) => n !== null).length).toBeGreaterThan(letters.length * 2);
+    expect(m.squares!.some((n) => n === 1)).toBe(true);
+    // A mystery's key word is a clue the reader has to earn.
+    const secret = coverMotif(book({ interior: [{ ...config, puzzles: [{ title: "Kitchen", entries, key: letters.toUpperCase() }] }] }))!;
+    expect(secret.cells.filter(Boolean).join("").toLowerCase()).not.toBe(letters);
+  });
+
   it("is drawn on puzzle covers without counting as front text", () => {
     const p = book({ trimId: "6x9" });
     const cg = coverGeometry(p.spec, p.interior.pages.length);

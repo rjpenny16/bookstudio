@@ -125,6 +125,23 @@ export function drawElements(ctx: CanvasRenderingContext2D, elements: Element[],
         const sx = el.width / (el.viewBoxW || 1);
         const sy = el.height / (el.viewBoxH || 1);
         ctx.scale(sx, sy);
+        if (el.layers) {
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+          for (const l of el.layers) {
+            const p = new Path2D(l.d);
+            if (l.fill) {
+              ctx.fillStyle = l.fill;
+              ctx.fill(p);
+            }
+            if (l.stroke) {
+              ctx.strokeStyle = l.stroke;
+              ctx.lineWidth = l.strokeWidth ?? 1;
+              ctx.stroke(p);
+            }
+          }
+          break;
+        }
         const p = new Path2D(el.d);
         if (el.fill) {
           ctx.fillStyle = el.fill;

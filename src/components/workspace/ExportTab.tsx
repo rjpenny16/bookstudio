@@ -73,7 +73,7 @@ export function ExportTab({ report, onGoPreflight }: { report: PreflightReport; 
           ) : (
             <div className="notice notice-pass">
               No blocking issues. {report.passed} of {report.total} checks pass
-              {report.total - report.passed > 0 ? `; ${report.total - report.passed} more are warnings or notes worth a look before you upload.` : "."}
+              {report.total - report.passed > 0 ? `; ${report.total - report.passed === 1 ? "1 more is a warning or note" : `${report.total - report.passed} more are warnings or notes`} worth a look before you upload.` : "."}
             </div>
           )}
           <label className="check">

@@ -33,7 +33,7 @@ describe("capabilities and connection tests", () => {
     vi.stubGlobal("fetch", fetchMock);
     vi.stubEnv("AI_PROVIDER", "");
     vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
-    vi.stubEnv("ANTHROPIC_MODEL", "claude-opus-5-5");
+    vi.stubEnv("ANTHROPIC_MODEL", "claude-opus-5-6");
     vi.stubEnv("OPENAI_API_KEY", "sk-test");
     vi.stubEnv("OPENAI_IMAGE_MODEL", "");
     vi.stubEnv("OPENAI_BASE_URL", "");
@@ -44,7 +44,7 @@ describe("capabilities and connection tests", () => {
   });
 
   it("reports what is active", () => {
-    expect(capabilities()).toMatchObject({ text: { provider: "anthropic", model: "claude-opus-5-5" }, vision: { available: true }, images: { configured: true, model: "gpt-image-2" } });
+    expect(capabilities()).toMatchObject({ text: { provider: "anthropic", model: "claude-opus-5-6" }, vision: { available: true }, images: { configured: true, model: "gpt-image-2" } });
     vi.stubEnv("AI_PROVIDER", "offline");
     vi.stubEnv("OPENAI_API_KEY", "");
     expect(capabilities()).toMatchObject({ text: { provider: "offline" }, vision: { available: false }, images: { configured: false } });
@@ -53,15 +53,15 @@ describe("capabilities and connection tests", () => {
   });
 
   it("makes one small Claude call for text, and sends an image for vision", async () => {
-    create.mockResolvedValue({ model: "claude-opus-5-5", stop_reason: "end_turn", content: [{ type: "thinking", thinking: "" }, { type: "text", text: "OK" }] });
+    create.mockResolvedValue({ model: "claude-opus-5-6", stop_reason: "end_turn", content: [{ type: "thinking", thinking: "" }, { type: "text", text: "OK" }] });
     const text = await testConnection("text");
-    expect(text).toMatchObject({ ok: true, detail: 'claude-opus-5-5 replied "OK"' });
+    expect(text).toMatchObject({ ok: true, detail: 'claude-opus-5-6 replied "OK"' });
     const req = create.mock.calls[0][0];
-    expect(req).toMatchObject({ model: "claude-opus-5-5", output_config: { effort: "low" }, fallbacks: "default" });
+    expect(req).toMatchObject({ model: "claude-opus-5-6", output_config: { effort: "low" }, fallbacks: "default" });
     expect(req.max_tokens).toBeLessThanOrEqual(4096);
     expect(typeof req.messages[0].content).toBe("string");
 
-    create.mockResolvedValue({ model: "claude-opus-5-5", stop_reason: "end_turn", content: [{ type: "text", text: "Red" }] });
+    create.mockResolvedValue({ model: "claude-opus-5-6", stop_reason: "end_turn", content: [{ type: "text", text: "Red" }] });
     expect(await testConnection("vision")).toMatchObject({ ok: true, detail: expect.stringContaining("Red") });
     const blocks = create.mock.calls[1][0].messages[0].content;
     expect(blocks[0]).toMatchObject({ type: "image", source: { type: "base64", media_type: "image/png" } });

@@ -42,7 +42,7 @@ export class AiError extends Error {
   }
 }
 
-const hasAnthropicCreds = () => Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
+const hasAnthropicCreds = () => Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN || process.env.ANTHROPIC_PROFILE);
 
 export function providerStatus(): ProviderStatus {
   return { ...providerChoice(), limits: (process.env.AI_PROVIDER ?? "").toLowerCase() === "codex" ? codexLimits(process.env) : DEFAULT_LIMITS };
@@ -58,7 +58,7 @@ function providerChoice(): Omit<ProviderStatus, "limits"> {
     return { provider: "ollama", model, configured: true, detail: `Ollama at ${process.env.OLLAMA_BASE_URL ?? "http://localhost:11434"}` };
   }
   if (requested !== "offline" && hasAnthropicCreds()) {
-    const model = process.env.ANTHROPIC_MODEL ?? "claude-opus-5-5";
+    const model = process.env.ANTHROPIC_MODEL ?? "claude-opus-5-6";
     return { provider: "anthropic", model, configured: true, detail: "Claude via the Anthropic API" };
   }
   return {
@@ -67,6 +67,16 @@ function providerChoice(): Omit<ProviderStatus, "limits"> {
     configured: requested === "offline",
     detail: requested === "anthropic" || requested === "" ? "No ANTHROPIC_API_KEY set; using built-in offline heuristics" : "Built-in offline heuristics",
   };
+}
+
+/** The JSON in a structured reply: its last text block. undefined when there is none that parses. */
+function replyJson(content: Anthropic.Beta.BetaContentBlock[]): unknown {
+  const text = content.findLast((b) => b.type === "text")?.text;
+  try {
+    return JSON.parse(text ?? "");
+  } catch {
+    return undefined;
+  }
 }
 
 async function runAnthropic<T extends TaskName>(task: T, prompt: string, model: string, images: TaskImage[]): Promise<TaskOutput<T>> {
@@ -80,20 +90,30 @@ async function runAnthropic<T extends TaskName>(task: T, prompt: string, model: 
     ]),
     { type: "text", text: prompt },
   ];
-  try {
-    const response = await client.beta.messages.parse({
+  const { type, schema: jsonSchema } = betaZodOutputFormat(schema);
+  const ask = () =>
+    client.beta.messages.create({
       model,
       max_tokens: 16000,
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
       system: SYSTEM_PROMPT,
       messages: [{ role: "user", content: images.length ? content : prompt }],
-      output_config: { effort: TASK_EFFORT[task], format: betaZodOutputFormat(schema) },
+      output_config: { effort: TASK_EFFORT[task], format: { type, schema: jsonSchema } },
     });
-    if (response.stop_reason === "refusal") throw new AiError(`The model declined this request${response.stop_details?.category ? ` (${response.stop_details.category})` : ""}.`, 422);
+  try {
+    let response = await ask();
+    // A reply that never fit the schema is worth one more try; the next one usually does.
+    if (response.stop_reason === "schema_enforcement_failed") response = await ask();
+    // Why it stopped comes before what it says: a reply that was cut off isn't valid JSON.
+    if (response.stop_reason === "refusal") {
+      const about = response.stop_details?.type === "refusal" ? response.stop_details.category : null;
+      throw new AiError(`The model declined this request${about ? ` (${about})` : ""}.`, 422);
+    }
     if (response.stop_reason === "max_tokens") throw new AiError("The model ran out of output tokens; try a smaller request.");
-    if (!response.parsed_output) throw new AiError("The model returned output that did not match the schema.");
-    return response.parsed_output;
+    const result = response.stop_reason === "schema_enforcement_failed" ? undefined : schema.safeParse(replyJson(response.content));
+    if (!result?.success) throw new AiError("The model returned output that did not match the schema.");
+    return result.data;
   } catch (err) {
     if (err instanceof AiError) throw err;
     if (err instanceof Anthropic.AuthenticationError) throw new AiError("Anthropic API key was rejected.", 401);

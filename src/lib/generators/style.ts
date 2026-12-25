@@ -54,6 +54,8 @@ interface Faces {
 
 /** Interior faces per genre: the cover's display family for headings where it reads well at heading size, a book face for text. */
 const FACES: Record<GenreId, Faces> = {
+  coloring: { heading: { family: "DM Serif Display", bold: false }, body: "Lora", label: "Raleway", ornament: "sprig" },
+  "kids-coloring": { heading: { family: "Fredoka", bold: true }, body: "Fredoka", label: "Fredoka", ornament: "stars" },
   puzzle: { heading: { family: "Oswald", bold: true }, body: "Inter", label: "Inter", ornament: "grid" },
   "large-print": { heading: { family: "Montserrat", bold: true }, body: "Inter", label: "Inter", ornament: "grid" },
   kids: { heading: { family: "Fredoka", bold: true }, body: "Fredoka", label: "Fredoka", ornament: "stars" },
@@ -64,6 +66,9 @@ const FACES: Record<GenreId, Faces> = {
   "log-book": { heading: { family: "Roboto Slab", bold: true }, body: "Inter", label: "Inter", ornament: "double-rule" },
   mystery: { heading: { family: "Playfair Display", bold: true }, body: "Lora", label: "Oswald", ornament: "diamond" },
 };
+
+/** Genres made for children: rounder type, and larger. */
+export const isKidsGenre = (g: GenreId | null | undefined): boolean => g === "kids" || g === "kids-coloring";
 
 /** The look books had before styles: Lora headings, Inter labels, a plain rule. */
 const CLASSIC: Faces = { heading: { family: "Lora", bold: true }, body: "Lora", label: "Inter", ornament: "rule" };
@@ -80,7 +85,7 @@ export function interiorStyle(spec: Partial<InteriorStyleSpec> = {}): InteriorSt
   const genre = spec.genre ?? null;
   const largePrint = spec.largePrint ?? genre === "large-print";
   const faces = genre ? FACES[genre] : CLASSIC;
-  const sizes = largePrint ? LARGE_SIZES : genre === "kids" ? KIDS_SIZES : REGULAR_SIZES;
+  const sizes = largePrint ? LARGE_SIZES : isKidsGenre(genre) ? KIDS_SIZES : REGULAR_SIZES;
   return { genre, largePrint, ...faces, sizes: { ...sizes } };
 }
 

@@ -7,6 +7,7 @@ import { legibleOn, mixHex, shiftHue } from "@/lib/util/color";
 import { circle, halfCircle, lattice, notchedRect, ornament, pathIn, petal, polygon, rays, ribbon, star } from "./decor";
 import { backCover, estLines, face, fitFontSize, spineText } from "./layout";
 import { lockup } from "./lockup";
+import { motifGrid } from "./motif";
 import type { CoverInput } from "./templates";
 
 /**
@@ -68,7 +69,8 @@ const colorBlocks: Design = (input, cg) => {
   });
   els.push(pattern({ x: gx, y: gy, width: size, height: size, pattern: { kind: "grid", spacing: size / 9, majorEvery: 3 }, stroke: "#ffffff", strokeWidth: 1.4, opacity: 0.85, name: "Puzzle grid" }));
   // The book's own first puzzle, set in the mosaic.
-  if (input.motif) {
+  if (input.motif?.squares) els.push(...motifGrid(input.motif, { x: gx, y: gy, width: size, height: size }, { line: "#1a1a1a", ink: "#1a1a1a", fill: "#ffffff", family: face(input, "support", "Oswald") }));
+  else if (input.motif) {
     const cell = size / 9;
     const sizePt = cell * (input.motif.kind === "digits" ? 0.6 : 0.54);
     input.motif.cells.slice(0, 81).forEach((c, i) => {

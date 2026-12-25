@@ -186,7 +186,7 @@ describe("offline titles and subtitles", () => {
 
   it("picks the genre from the book type and topic", () => {
     expect(genreOf({ bookType: "puzzle", topic: "Large print sudoku", audience: "" }).id).toBe("large-print");
-    expect(genreOf({ bookType: "activity", topic: "Mazes", audience: "Kids ages 6 to 9" }).id).toBe("kids");
+    expect(genreOf({ bookType: "activity", topic: "Mazes", audience: "Kids ages 6 to 9" }).id).toBe("kids-coloring");
     expect(genreOf({ bookType: "journal", topic: "Daily gratitude journal", audience: "Women" }).id).toBe("wellness");
     expect(genreOf({ bookType: "journal", topic: "Prayer journal", audience: "" }).id).toBe("faith");
     expect(genreOf({ bookType: "log-book", topic: "Bird watching", audience: "" }).id).toBe("log-book");

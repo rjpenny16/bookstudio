@@ -23,7 +23,7 @@ export interface EbookPlan {
 type Kind = GeneratorConfig["kind"];
 
 /** Pages for writing or filling in, which a Kindle can't offer. The printed contents is replaced by the Kindle's own. */
-const LEFT_OUT = new Set<Kind>(["lined", "dot-grid", "graph", "handwriting", "music", "gratitude", "daily-planner", "habit-tracker", "log", "monthly-calendar", "weekly-spread", "belongs-to", "blank", "table-of-contents"]);
+const LEFT_OUT = new Set<Kind>(["lined", "dot-grid", "graph", "handwriting", "music", "gratitude", "daily-planner", "habit-tracker", "log", "monthly-calendar", "weekly-spread", "belongs-to", "blank", "color-test", "sketch-page", "table-of-contents"]);
 
 /** Sections that are prose. */
 const TEXT_KINDS = new Set<Kind>(["story", "text-page", "title-page", "section-divider", "journal-prompts"]);

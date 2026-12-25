@@ -8,7 +8,8 @@ import { recommendPrice } from "@/lib/kdp/pricing";
 import { keywordCandidates, packKeywords } from "@/lib/market/keywords";
 import { LISTING } from "@/lib/kdp/rules";
 import { cleanKeywords, validateListing } from "@/lib/metadata/validate";
-import { aiUsage } from "@/lib/preflight/aiUsage";
+import { READING_AGE, readingAgeOf } from "@/lib/kdp/readingAge";
+import { aiUsage, DRAWINGS_NOTE } from "@/lib/preflight/aiUsage";
 import { describeInterior, listingFacts, trimLabel } from "@/lib/quality";
 import { isLowContent, type AiDisclosureLevel } from "@/lib/schema/project";
 import { useProjectStore } from "@/lib/storage/store";
@@ -39,6 +40,7 @@ export function ListingTab() {
   const rec = recommendPrice(project.spec, n, { competitorPrices: project.market?.products.map((p) => p.price), suggested: m.listPriceUsd });
   const usage = aiUsage(project);
   const low = isLowContent(project.bookType);
+  const age = readingAgeOf(project);
   const otherTitles = (project.brief.titleOptions ?? []).filter((o) => o.title !== m.title);
 
   /** Swap in a title named from the content; the title page and cover follow. */
@@ -277,7 +279,7 @@ export function ListingTab() {
           </p>
           <div className="grid grid-3">
             {disclosure("text", "Text", usage.text)}
-            {disclosure("images", "Images", usage.images)}
+            {disclosure("images", "Images", usage.images || usage.drawings)}
             {disclosure("translation", "Translations", false)}
           </div>
           {(usage.text || usage.images) && (
@@ -285,6 +287,7 @@ export function ListingTab() {
               Provenance shows AI-generated content in: {[...usage.textSources, ...usage.imageSources].slice(0, 6).join(", ")}.
             </div>
           )}
+          {usage.drawings && <div className="notice notice-info">{DRAWINGS_NOTE}</div>}
           <label className="check">
             <input type="checkbox" checked={m.aiDisclosure.confirmed} onChange={(e) => set((d) => void (d.aiDisclosure.confirmed = e.target.checked))} />
             <span>I have reviewed these answers and will give them to KDP.</span>
@@ -356,6 +359,22 @@ export function ListingTab() {
             </label>
             <span className="field-hint">From the book&apos;s Amazon page or your KDP Bookshelf. Sales reports and rank history link to the book by it.</span>
           </div>
+          <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
+            <legend style={{ padding: 0, fontWeight: 600, fontSize: 13 }}>Reading age</legend>
+            <label className="check">
+              <input type="checkbox" checked={age !== null} onChange={(e) => set((d) => void (d.readingAge = e.target.checked ? { min: 4, max: 8 } : null))} />
+              This is a children&apos;s book
+            </label>
+            {age && (
+              <div className="row">
+                <input type="number" aria-label="Youngest reader" min={READING_AGE.min} max={age.max} value={age.min} style={{ width: 72 }} onChange={(e) => set((d) => void (d.readingAge = { ...age, min: Math.min(Number(e.target.value) || 0, age.max) }))} />
+                to
+                <input type="number" aria-label="Oldest reader" min={age.min} max={READING_AGE.max} value={age.max} style={{ width: 72 }} onChange={(e) => set((d) => void (d.readingAge = { ...age, max: Math.max(Number(e.target.value) || 0, age.min) }))} />
+                years
+              </div>
+            )}
+            <span className="field-hint">{age ? "KDP may leave a children's book without a reading age out of children's categories." : "Leave it off for adults."}</span>
+          </fieldset>
           <label className="check">
             <input type="checkbox" checked={m.adultContent} onChange={(e) => set((d) => void (d.adultContent = e.target.checked))} /> Sexually explicit content (adult)
           </label>

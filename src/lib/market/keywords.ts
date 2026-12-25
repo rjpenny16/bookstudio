@@ -22,7 +22,7 @@ export interface KeywordPack {
 }
 
 /** Words that don't need a slot: Amazon ignores them, or the format already says them. */
-const FILLER = new Set(["a", "an", "and", "the", "for", "of", "to", "in", "on", "with", "by", "or", "&"]);
+export const FILLER = new Set(["a", "an", "and", "the", "for", "of", "to", "in", "on", "with", "by", "or", "&"]);
 
 export const words = (s: string) =>
   s

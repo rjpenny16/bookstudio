@@ -5,6 +5,7 @@ import { generatorInfo } from "@/lib/generators/pages";
 import { runPreflight } from "@/lib/preflight";
 import type { EpubImage } from "@/lib/render/epub";
 import { buildTextEpub } from "@/lib/render/epubText";
+import { publishSheet } from "@/lib/publish/sheet";
 import { createProject } from "@/lib/schema/factory";
 import { editionDraft } from "@/lib/schema/formats";
 
@@ -52,6 +53,12 @@ describe("text eBook blocks", () => {
       expect(puzzle.pageIndices.length).toBeGreaterThan(0);
     }
     expect(omitted).toEqual(["Contents", "Detective's notes"]);
+  });
+
+  it("leaves out empty pages to draw or test colors on", () => {
+    const p = createProject({ name: "Color and Draw", bookType: "activity", trimId: "8.5x11", paper: "white", ink: "black", bleed: false, interior: ["color-test", "sketch-page"].map((k) => generatorInfo(k as "color-test").defaults()) });
+    expect(sectionsToBlocks(p).blocks).toEqual([]);
+    expect(sectionsToBlocks(p).omitted).toHaveLength(2);
   });
 
   it("splits paragraphs on blank lines only", () => {
@@ -111,5 +118,17 @@ describe("text eBook preflight", () => {
     e.enabled = true;
     e.ebookSize = { bytes: 1024 * 1024, pages: p.interior.pages.length, image: "standard", layout: "fixed" };
     expect(runPreflight(p).checks.find((x) => x.id === "ebook")!.issues.map((i) => i.message).join(" ")).toMatch(/Build the eBook/);
+  });
+
+  it("doesn't let that size pick the royalty plan on the upload sheet either", () => {
+    const p = mystery();
+    const e = editionDraft(p, "ebook");
+    e.enabled = true;
+    e.listPriceUsd = 4.99;
+    const plan = () => publishSheet(p, "ebook").flatMap((page) => page.fields).find((f) => f.id === "plan")!.value;
+    e.ebookSize = { bytes: 40 * 1024 * 1024, pages: p.interior.pages.length, image: "standard", layout: "text" };
+    expect(plan()).toBe("35%");
+    e.ebookSize.layout = "fixed";
+    expect(plan()).toBe("70%");
   });
 });

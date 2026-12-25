@@ -4,6 +4,7 @@ import { coverGeometry } from "@/lib/kdp/geometry";
 import { canvasToBlob, ensureFonts, loadImages, rasterize } from "@/lib/render/canvas";
 import { browserFontLoader } from "@/lib/render/fonts";
 import { renderMockup } from "@/lib/render/mockup";
+import { renderCoverPdf, renderInteriorPdf } from "@/lib/render/pdf";
 import type { Project } from "@/lib/schema/project";
 import { editionOf } from "@/lib/schema/formats";
 import { hardcoverProject } from "@/lib/schema/hardcover";
@@ -28,6 +29,14 @@ export async function coverImages(project: Project) {
   const front = crop(cg.front);
   const spine = cg.spine > 2 ? crop(cg.spineBox) : null;
   return { full, front, mockup: renderMockup(front, spine) };
+}
+
+/** One print file on its own, named after the book, for the field KDP uploads it in. */
+export async function downloadPrintFile(project: Project, file: "interior" | "cover", format: "paperback" | "hardcover", onProgress: (f: number) => void): Promise<void> {
+  const name = slug(project.metadata.title || project.name);
+  const book = format === "hardcover" ? hardcoverProject(project) : project;
+  const bytes = file === "interior" ? await renderInteriorPdf(project, { loadFont: browserFontLoader, onProgress: (d, t) => onProgress(d / t) }) : await renderCoverPdf(book, { loadFont: browserFontLoader });
+  downloadBlob(new Blob([bytes as BlobPart], { type: "application/pdf" }), `${name}-${format === "hardcover" ? "hardcover-" : ""}${file}.pdf`);
 }
 
 /** Build the KDP package zip and download it. `draft` marks a package that still has blocking preflight issues. */

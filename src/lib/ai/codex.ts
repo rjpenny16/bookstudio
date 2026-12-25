@@ -49,7 +49,7 @@ export function runCodex({ args, dir, timeoutMs, signal, stdin, what, fail }: Co
     if (signal?.aborted) return reject(fail(`The ${what} request was cancelled.`, 499));
     const win = process.platform === "win32";
     // Its own process group, so cancelling stops codex too and not just the wrapper.
-    const child = spawn(bridgeShell(), args, { detached: !win, windowsHide: true, stdio: [stdin === undefined ? "ignore" : "pipe", "ignore", "pipe"], env: { ...process.env, TMPDIR: dir } });
+    const child = spawn(/*turbopackIgnore: true*/ bridgeShell(), args, { detached: !win, windowsHide: true, stdio: [stdin === undefined ? "ignore" : "pipe", "ignore", "pipe"], env: { ...process.env, TMPDIR: dir } });
     let stderr = "";
     let why: Error | null = null;
     const kill = (err: Error) => {
